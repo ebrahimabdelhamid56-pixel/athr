@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1F5A45">
+<title>أثر | صدقة جارية</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&family=Amiri:wght@700&family=Amiri+Quran&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FAF8F5;--green:#1F5A45;--gold:#C8A24A;--text:#222;--card:#fff;--muted:#777;--border:#eee8df}
+body.dark{--bg:#151d19;--green:#75b99b;--text:#f5f5f5;--card:#202c26;--muted:#bbb;--border:#34443b}
+*{box-sizing:border-box}
+body{margin:0 0 90px;background:var(--bg);color:var(--text);font-family:Cairo,sans-serif;transition:background .4s}
+header{background:linear-gradient(120deg,#1F5A45,#3b8a68,#1F5A45);background-size:250% 100%;animation:flow 8s ease infinite;color:#fff;padding:20px;border-radius:0 0 26px 26px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:25px}header small{display:block;font-size:12px;opacity:.8}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:19px;padding:17px;margin-bottom:13px;animation:up .6s ease both}
+.card:nth-child(2){animation-delay:.1s}.card:nth-child(3){animation-delay:.2s}.card:nth-child(n+4){animation-delay:.3s}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#143d2f,#347b5c);color:#fff;text-align:center}
+.sky{position:absolute;inset:0;pointer-events:none}
+.sky i{position:absolute;color:#f3d68a;font-style:normal;animation:twinkle 2.5s ease-in-out infinite}
+.moon{font-size:42px;display:inline-block;animation:float 4s ease-in-out infinite}
+.ring{width:190px;height:190px;border-radius:50%;margin:10px auto;display:grid;place-items:center;animation:glow 2.5s ease-in-out infinite}
+.ring div{width:164px;height:164px;border-radius:50%;background:#1b4c3a;display:grid;place-content:center}
+.ring b{font-size:27px;direction:ltr}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.time{background:#ffffff18;border-radius:14px;padding:8px;animation:up .5s ease both}
+.time.next{background:var(--gold);color:#222;animation:pulse 1.6s ease-in-out infinite}
+button,input,select{font-family:inherit;font-size:15px}
+button{position:relative;overflow:hidden;background:var(--green);color:#fff;border:0;border-radius:12px;padding:10px 15px;font-weight:700;cursor:pointer;margin:3px;transition:transform .15s}
+button:active{transform:scale(.95)}
+.ripple{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:#fff8;pointer-events:none;animation:ripple .6s ease-out forwards}
+.gold{background:var(--gold);color:#222}
+.light{background:var(--card);color:var(--green);border:1px solid var(--border)}
+input,select{width:100%;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);margin:6px 0}
+.item{display:block;width:100%;text-align:right;margin:0 0 6px}
+.ayah{font-family:"Amiri Quran",serif;font-size:25px;line-height:2.4;text-align:center}
+.mushaf{background:#fbf3dc;color:#2b2112;border:3px solid #b8902f;outline:1px solid #b8902f;outline-offset:-10px;border-radius:14px;padding:22px 18px;margin:8px 0;animation:up .5s ease}
+.sname{background:linear-gradient(90deg,#1F5A45,#347b5c,#1F5A45);color:#f6dc93;border:2px solid #C8A24A;border-radius:40px;text-align:center;font:700 22px Amiri,serif;padding:6px;margin:10px 0}
+.text{font-family:"Amiri Quran",serif;font-size:var(--fs,26px);line-height:2.5;text-align:justify;text-align-last:center}
+.text span{cursor:pointer;border-radius:8px}.text span.sel{background:#e9d594}
+.text em{color:#9a7418;font-style:normal}
+body.dark .mushaf{background:#1d2420;color:#efe6cc}
+body.dark .text span.sel{background:#4b4324}
+.counter{display:block;width:190px;height:190px;border-radius:50%;border:8px solid var(--gold);background:var(--card);color:var(--green);font-size:55px;margin:20px auto}
+.pop{animation:pop .3s ease}
+progress{width:100%;accent-color:var(--gold)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);display:flex}
+nav button{flex:1;background:none;color:var(--muted);font-size:10px;margin:0;padding:10px 1px}
+nav button.on{color:var(--green);animation:pop .4s ease}
+#toast{position:fixed;top:10px;left:10px;right:10px;background:#1F5A45;color:#fff;padding:14px;border-radius:14px;text-align:center;z-index:9;animation:drop .5s ease}
+@keyframes flow{50%{background-position:100% 0}}
+@keyframes up{from{opacity:0;transform:translateY(25px)}}
+@keyframes drop{from{opacity:0;transform:translateY(-60px)}}
+@keyframes float{50%{transform:translateY(-10px) rotate(-12deg)}}
+@keyframes twinkle{50%{opacity:.15;transform:scale(.6)}}
+@keyframes glow{50%{box-shadow:0 0 28px #C8A24A88}}
+@keyframes pulse{50%{transform:scale(1.06)}}
+@keyframes pop{50%{transform:scale(1.12)}}
+@keyframes ripple{to{transform:scale(12);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div><b>أثر 🌿</b><small id="slogan"></small></div><button onclick="theme()">◐ المظهر</button></header>
+<div id="toast" hidden></div>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const $=i=>document.getElementById(i);
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('athar_'+k))??d}catch{return d}};
+const set=(k,v)=>{try{localStorage.setItem('athar_'+k,JSON.stringify(v))}catch{}};
+const PIN='2255';
+const Q='https://api.alquran.cloud/v1/';
+const HISN='https://raw.githubusercontent.com/rn0x/Adhkar-json/main/adhkar.json';
+const PR={Fajr:'الفجر',Sunrise:'الشروق',Dhuhr:'الظهر',Asr:'العصر',Maghrib:'المغرب',Isha:'العشاء'};
+const DK=get('dklist',['سبحان الله','الحمد لله','الله أكبر','لا إله إلا الله','أستغفر الله','لا حول ولا قوة إلا بالله','سبحان الله وبحمده','سبحان الله العظيم','اللهم صل وسلم على نبينا محمد']);
+// url = صفحة التبرع الرسمية ، pay = انستاباي أو المحفظة (بعد التأكد من الجهة)
+const ORGS=get('orgs',[
+ {n:'بيت الزكاة والصدقات المصري',phone:'15111'},
+ {n:'مستشفى 57357 لأورام الأطفال',url:'https://www.57357.org/en/sadaka-zakat/zakat'},
+ ...['مستشفى أهل مصر للحروق','مؤسسة حياة كريمة','مؤسسة مرسال','مؤسسة مجدي يعقوب للقلب','بنك الطعام المصري','مؤسسة مصر الخير','مؤسسة بهية','مستشفى الناس','معهد الأورام 500500','جمعية رسالة للأعمال الخيرية','مؤسسة قصر العيني 190190','أبواب الخير','جمعية مسجد الدكتور مصطفى محمود','جمعية الأورمان','الهلال الأحمر المصري','جمعية الباقيات الصالحات','مستشفى شفاء الأورمان','مؤسسة صناع الحياة مصر','جمعية أصدقاء مرضى الجذام','مركز أورام الفيوم','مشيخة الأزهر (الحسابات الخاصة)','مؤسسة بنك الشفاء'].map(n=>({n}))
+]);
+const KINDS=['تبرع عام','صدقة جارية','زكاة مال','صك','فك دين الغارمين','كفارة'];
+const audio=new Audio();
+let unlocked=false,today=null,fired='';
+
+async function load(url,key){
+ const old=get(key);if(old)return old;
+ const r=await fetch(url);if(!r.ok)throw 0;
+ const j=await r.json(),d=j.data||j;set(key,d);return d;
+}
+function el(tag,text='',cls='',parent=$('app')){const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
+function btn(text,fn,cls='',parent=$('app')){const b=el('button',text,cls,parent);b.onclick=fn;return b}
+const card=(title,cls='')=>{const c=el('div','','card '+cls);if(title)el('h3',title,'',c);return c};
+const pop=e=>{e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')};
+const plain=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا');
+const search=(input,list)=>input.oninput=()=>[...list.children].forEach(b=>b.hidden=!plain(b.textContent).includes(plain(input.value.trim())));
+const header=()=>$('slogan').textContent=get('slogan','صدقة جارية وأجر لا ينقطع');
+const size=d=>{const s=Math.min(46,Math.max(18,get('fs',26)+d));set('fs',s);document.documentElement.style.setProperty('--fs',s+'px')};
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;setTimeout(()=>$('toast').hidden=true,5000);
+ try{if(Notification.permission==='granted')new Notification('أثر',{body:t})}catch{}}
+function theme(){set('dark',document.body.classList.toggle('dark'))}
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;
+ const r=b.getBoundingClientRect(),s=el('span','','ripple',b);s.style.left=e.clientX-r.left+'px';s.style.top=e.clientY-r.top+'px';setTimeout(()=>s.remove(),600)});
+
+const place=()=>get('loc',[30.0444,31.2357]);
+async function times(){
+ const [lat,lon]=place(),d=new Date(),date=`${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()}`,key=date+lat+lon;
+ if(today?.key===key)return today.t;
+ const r=await fetch(`https://api.aladhan.com/v1/timings/${date}?latitude=${lat}&longitude=${lon}&method=5`);
+ const t=(await r.json()).data.timings;today={key,t};return t;
+}
+function nextPrayer(t){
+ const now=Date.now(),names=['Fajr','Dhuhr','Asr','Maghrib','Isha'];
+ const at=(p,day=0)=>{const [h,m]=t[p].split(':'),d=new Date();d.setDate(d.getDate()+day);return d.setHours(h,m,0,0)};
+ const list=[['Isha',at('Isha',-1)],...names.map(p=>[p,at(p)]),['Fajr',at('Fajr',1)]];
+ const i=list.findIndex(x=>x[1]>now);
+ return{name:list[i][0],left:list[i][1]-now,done:(now-list[i-1][1])/(list[i][1]-list[i-1][1])*100};
+}
+function countdown(){
+ const ring=$('ring');if(!ring||!today)return;
+ const n=nextPrayer(today.t);
+ $('nm').textContent='باقي على '+PR[n.name];
+ $('cd').textContent=new Date(n.left).toISOString().slice(11,19);
+ ring.style.background=`conic-gradient(#C8A24A ${n.done}%,#ffffff25 0)`;
+ document.querySelectorAll('.time').forEach(x=>x.classList.toggle('next',x.dataset.p===n.name));
+}
+async function prayerCard(){
+ const c=card('','hero'),sky=el('div','','sky',c);
+ for(let i=0;i<14;i++){const s=el('i','✦','',sky);s.style.cssText=`top:${Math.random()*90}%;left:${Math.random()*95}%;animation-delay:${Math.random()*2}s;font-size:${8+Math.random()*8}px`}
+ el('span','🌙','moon',c);
+ const ring=el('div','','ring',c);ring.id='ring';const inner=el('div','','',ring);
+ el('span','جاري التحميل...','',inner).id='nm';el('b','','',inner).id='cd';
+ const grid=el('div','','times',c);
+ btn('📍 حدد موقعي',()=>navigator.geolocation?.getCurrentPosition(p=>{set('loc',[p.coords.latitude,p.coords.longitude]);go('home')},()=>toast('اسمح بالوصول للموقع')),'gold',c);
+ btn('🕋 القبلة',()=>{const [lat,lon]=place(),r=Math.PI/180,a=lat*r,x=(39.8262-lon)*r;
+  const deg=(Math.atan2(Math.sin(x),Math.cos(a)*Math.tan(21.4225*r)-Math.sin(a)*Math.cos(x))/r+360)%360;
+  toast(`القبلة ${deg.toFixed(0)}° من الشمال مع عقارب الساعة`)},'light',c);
+ try{const t=await times();
+  Object.keys(PR).forEach((p,i)=>{const [h,m]=t[p].split(':'),x=el('div','','time',grid);x.dataset.p=p;x.style.animationDelay=i*.08+'s';
+   el('div',PR[p],'',x);el('b',`${h%12||12}:${m} ${h<12?'ص':'م'}`,'',x)});
+  countdown();
+ }catch{inner.textContent='تعذر جلب المواقيت'}
+}
+
+const TABS={home:'⌂ الرئيسية',quran:'۞ المصحف',tasbih:'📿 المسبحة',adhkar:'🤍 الأذكار',give:'🤝 التبرعات',more:'☰ المزيد'};
+function go(v,a){$('app').innerHTML='';$('nav').innerHTML='';
+ for(const k in TABS)btn(TABS[k],()=>go(k),k===v?'on':'',$('nav'));
+ V[v](a);scrollTo(0,0)}
+const V={};
+
+V.home=()=>{
+ prayerCard();
+ const mark=get('mark',get('lastPage',0));if(mark)btn('📖 تابع القراءة من صفحة '+mark,()=>go('page',mark),'gold item');
+ const n=get('plan',30),d=get('day',0),from=Math.floor(d*604/n)+1,to=Math.floor((d+1)*604/n);
+ const w=card(get('msg','وردك اليومي'));el('p',`من صفحة ${from} إلى ${to}`,'',w);
+ const p=el('progress','','',w);p.max=n;p.value=d;
+ btn('اقرأ الورد',()=>go('page',from),'',w);
+ btn('أتممت القراءة',()=>{if(d+1>=n){set('khatmas',get('khatmas',0)+1);toast('مبارك، أتممت الختمة')}set('day',(d+1)%n);go('home')},'gold',w);
+ const s=card('صلّ على النبي ﷺ');
+ const c=btn(get('salawat',0),()=>{const x=get('salawat',0)+1;set('salawat',x);c.textContent=x;pop(c)},'counter',s);
+ el('p','ذكّرني تلقائيًا:','',s);
+ const sel=el('select','','',s);[0,5,10,15,20,30,60].forEach(m=>sel.add(new Option(m?'كل '+m+' دقيقة':'متوقف',m)));
+ sel.value=get('every',0);
+ sel.onchange=()=>{set('every',+sel.value);set('last',Date.now());try{Notification.requestPermission()}catch{}};
+};
+
+V.quran=async()=>{
+ const c=card('📖 المصحف الشريف');const q=el('input','','',c);q.placeholder='ابحث عن سورة...';
+ const list=el('div','','',c);list.textContent='جاري التحميل...';
+ try{const all=await load(Q+'surah','surahs');list.textContent='';
+  all.forEach(s=>btn(`${s.number}. ${s.name} (${s.numberOfAyahs} آية)`,()=>go('surah',s.number),'light item',list));
+  search(q,list);
+ }catch{list.textContent='تعذر التحميل، تأكد من الإنترنت.'}
+};
+V.surah=async n=>{el('p','جاري التحميل...');
+ try{const d=await load(Q+`surah/${n}/quran-uthmani`,'s'+n);go('page',d.ayahs[0].page)}
+ catch{toast('تعذر التحميل، تأكد من الإنترنت')}};
+V.page=async p=>{p=Math.min(604,Math.max(1,p||1));set('lastPage',p);
+ const bar=el('div','','row');
+ btn('أ −',()=>size(-2),'light',bar);btn('أ +',()=>size(2),'light',bar);
+ btn('🔖 حفظ',()=>{set('mark',p);toast('تم حفظ الفاصل')},'light',bar);
+ const num=el('input');num.type='number';num.value=p;num.onchange=()=>go('page',+num.value);
+ const box=el('div','جاري التحميل...','mushaf'),nav=el('div','','row');
+ if(p<604)btn('الصفحة التالية',()=>go('page',p+1),'',nav);
+ el('b','صفحة '+p.toLocaleString('ar-EG'),'',nav);
+ if(p>1)btn('الصفحة السابقة',()=>go('page',p-1),'light',nav);
+ let x=0;box.ontouchstart=e=>x=e.touches[0].clientX;
+ box.ontouchend=e=>{const d=e.changedTouches[0].clientX-x;if(Math.abs(d)>70)go('page',d>0?p+1:p-1)};
+ try{const data=await load(Q+`page/${p}/quran-uthmani`,'p'+p);box.textContent='';let cur=0,text;
+  data.ayahs.forEach(a=>{
+   if(a.surah.number!==cur){cur=a.surah.number;el('div',a.surah.name,'sname',box);text=el('div','','text',box)}
+   const s=el('span',a.text+' ','',text);el('em',`﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾ `,'',s);
+   s.onclick=()=>{box.querySelector('.sel')?.classList.remove('sel');s.className='sel';audio.src=`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${a.number}.mp3`;audio.play()};
+  });
+ }catch{box.textContent='تعذر التحميل، تأكد من الإنترنت.'}
+};
+
+V.tasbih=()=>{
+ const c=card('📿 المسبحة الإلكترونية'),sel=el('select','','',c);DK.forEach(t=>sel.add(new Option(t)));
+ const saved=get('dk');sel.value=DK.includes(saved)?saved:DK[0];let n=get('c_'+sel.value,0),target=get('target',100);
+ const b=btn(n,()=>{b.textContent=++n;pop(b);set('c_'+sel.value,n);navigator.vibrate?.(30);if(target&&n%target===0){navigator.vibrate?.(400);toast('🎉 أتممت العدد')}},'counter',c);
+ sel.onchange=()=>{set('dk',sel.value);go('tasbih')};
+ [33,100,1000,0].forEach(t=>btn(t||'مفتوح',()=>{set('target',t);go('tasbih')},t===target?'gold':'light',c));
+ btn('تصفير',()=>{set('c_'+sel.value,0);go('tasbih')},'',c);
+};
+
+V.adhkar=async()=>{
+ const q=el('input');q.placeholder='ابحث في الأذكار والأدعية...';
+ const list=el('div','جاري التحميل...'),mine=get('mine',[]);
+ try{const all=await load(HISN,'hisn');list.textContent='';
+  if(mine.length)btn('أذكاري',()=>go('zikr',{category:'أذكاري',array:mine}),'gold item',list);
+  all.forEach(x=>btn(x.category,()=>go('zikr',x),'light item',list));
+  search(q,list);
+ }catch{list.textContent='تعذر التحميل، تأكد من الإنترنت.'}
+};
+V.zikr=x=>{el('h2',x.category);x.array.forEach(z=>{const c=card();el('p',z.text,'ayah',c);let n=+z.count||1;
+ const b=btn(n,()=>{if(n){b.textContent=--n||'تم ✓';pop(b);navigator.vibrate?.(30)}},'',c)})};
+
+V.give=()=>{
+ const q=el('input');q.placeholder='ابحث عن جهة التبرع...';
+ const list=el('div');
+ ORGS.forEach(o=>btn(o.n,()=>go('org',o),'light item',list));
+ search(q,list);
+};
+V.org=o=>{
+ const c=card(o.n);
+ const kind=el('select','','',c);KINDS.forEach(k=>kind.add(new Option(k)));
+ const amount=el('input','','',c);amount.type='number';amount.min=1;amount.placeholder='المبلغ بالجنيه';
+ [50,100,200,500,1000].forEach(v=>btn(v+' ج',()=>amount.value=v,'light',c));
+ if(o.pay){el('p','انستاباي / محفظة: '+o.pay,'',c);
+  btn('نسخ بيانات التحويل',async()=>{try{await navigator.clipboard.writeText(o.pay);toast('تم النسخ، افتح انستاباي أو المحفظة')}catch{toast(o.pay)}},'',c)}
+ if(o.phone)btn('📞 اتصل '+o.phone,()=>location.href='tel:'+o.phone,'light',c);
+ const official=/^https:\/\//.test(o.url||'');
+ btn(official?'تبرع من الموقع الرسمي':'ابحث عن صفحة التبرع الرسمية',()=>{
+  if(!(+amount.value>0))return toast('اكتب المبلغ الأول');
+  toast(`${kind.value}: ${amount.value} جنيه — أكمل الدفع في صفحة الجهة`);
+  window.open(official?o.url:'https://www.google.com/search?q='+encodeURIComponent(o.n+' التبرع الموقع الرسمي'),'_blank','noopener');
+ },'gold',c);
+ el('p','التطبيق لا يستلم أي أموال. تأكد من اسم المستلم قبل التحويل.','',c);
+ btn('رجوع',()=>go('give'),'light',c);
+};
+
+V.more=()=>{
+ const s=card('خطة الختمة');el('p','عدد الختمات: '+get('khatmas',0),'',s);
+ [7,15,30,60].forEach(x=>btn(x+' يوم',()=>{set('plan',x);set('day',0);go('home')},'light',s));
+ const u=card('صدقة جارية');el('p','اللهم اغفر وارحم كل من ساهم في نشر هذا العمل وانتفع به.','',u);
+ btn('شارك الموقع',async()=>{try{await navigator.share({title:'أثر',url:location.href})}catch{toast('انسخ الرابط وشاركه')}},'gold',u);
+ const c=card('🔐 لوحة التحكم'),i=el('input','','',c);i.type='password';i.inputMode='numeric';i.placeholder='الرمز';
+ btn('دخول',()=>{if(i.value!==PIN)return toast('الرمز غير صحيح');unlocked=true;go('admin')},'',c);
+};
+
+function editor(title,list,fields,save){
+ const c=card(title);
+ const form=(item,i)=>{const row=el('div','','card',c),inputs=fields.map(([k,label])=>{const f=el('input','','',row);f.placeholder=label;f.value=item[k]??'';return[k,f]});
+  btn(i<0?'➕ إضافة':'حفظ التعديل',()=>{const o={...item};inputs.forEach(([k,f])=>o[k]=f.value.trim());
+   if(!o[fields[0][0]])return toast('اكتب البيانات الأول');
+   if(i<0)list.push(o);else list[i]=o;save(list);go('admin',title);toast('تم الحفظ')},'',row);
+  if(i>=0)btn('حذف',()=>{if(confirm('تأكيد الحذف؟')){list.splice(i,1);save(list);go('admin',title)}},'light',row)};
+ form({},-1);list.forEach(form);
+}
+const replace=(arr,key,values)=>{set(key,values);arr.splice(0,arr.length,...values)};
+V.admin=sec=>{
+ if(!unlocked)return go('more');
+ const S={
+  'جهات التبرع':()=>editor('جهات التبرع',[...ORGS],[['n','اسم الجهة'],['url','رابط التبرع https://'],['pay','انستاباي أو المحفظة'],['phone','التليفون']],l=>replace(ORGS,'orgs',l)),
+  'الأذكار المضافة':()=>editor('الأذكار المضافة',get('mine',[]),[['text','نص الذكر'],['count','عدد التكرار']],l=>set('mine',l)),
+  'المسبحة':()=>editor('المسبحة',DK.map(t=>({t})),[['t','الذكر']],l=>replace(DK,'dklist',l.map(x=>x.t))),
+  'العناوين':()=>{const c=card('العناوين');[['slogan','جملة أعلى التطبيق'],['msg','عنوان بطاقة الورد']].forEach(([k,label])=>{const f=el('input','','',c);f.placeholder=label;f.value=get(k,'');
+    btn('حفظ '+label,()=>{if(f.value.trim()){set(k,f.value.trim());header();toast('تم الحفظ')}},'',c)})}
+ };
+ const tabs=el('div','','row');Object.keys(S).forEach(k=>btn(k,()=>go('admin',k),k===sec?'gold':'light',tabs));
+ S[sec||'جهات التبرع']();
+};
+
+setInterval(countdown,1000);
+setInterval(async()=>{
+ const now=new Date(),hm=now.toTimeString().slice(0,5),e=get('every',0);
+ if(e&&Date.now()-get('last',0)>=e*60000){set('last',Date.now());toast('اللهم صل وسلم على نبينا محمد ﷺ')}
+ try{const t=await times();if(fired!==now.toDateString()+hm){fired=now.toDateString()+hm;
+  for(const p in PR)if(p!=='Sunrise'&&t[p]===hm)toast('حان وقت صلاة '+PR[p])}}catch{}
+},15000);
+
+if(get('dark',false))document.body.classList.add('dark');
+header();size(0);go('home');
+</script>
+</body>
+</html>
