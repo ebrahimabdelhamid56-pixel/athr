@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1F5A45">
 <title>أثر | صدقة جارية</title>
+ <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&family=Amiri:wght@700&family=Amiri+Quran&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#FAF8F5;--green:#1F5A45;--gold:#C8A24A;--text:#222;--card:#fff;--muted:#777;--border:#eee8df}
@@ -286,5 +287,11 @@ setInterval(async()=>{
 if(get('dark',false))document.body.classList.add('dark');
 header();size(0);go('home');
 </script>
+ <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+</script>
+
 </body>
 </html>
