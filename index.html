@@ -937,5 +937,89 @@ V.lessons=async()=>{
 go('home');
 })();
 </script>
+<script>
+/* أثر: إصلاح تشغيل الفيديو */
+(()=>{
+const old=V.lessons;
+V.lessons=async()=>{
+ await old();
+ const videos=[...$('app').querySelectorAll('video')].filter(v=>v.src.startsWith('blob:'));
+ if(!videos.length)return;
+ const open=indexedDB.open('athar',1);
+ open.onsuccess=()=>{
+  const req=open.result.transaction('m').objectStore('m').getAll();
+  req.onsuccess=async()=>{
+   const files=req.result.reverse().filter(x=>!x.type.startsWith('image'));
+   for(let i=0;i<videos.length;i++){
+    try{
+     const data=await files[i].file.arrayBuffer();
+     const v=document.createElement('video');
+     v.controls=true;v.playsInline=true;v.preload='metadata';
+     v.style.cssText='width:100%;border-radius:14px';
+     v.onerror=()=>toast('الفيديو ده مش مقروء، امسحه وارفعه تاني');
+     v.src=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));
+     videos[i].replaceWith(v);
+    }catch{toast('ملف الفيديو اتفقد من التليفون، ارفعه تاني')}
+   }
+  };
+ };
+};
+go('home');
+})();
+</script>
+<script>
+/* أثر: العمل بدون إنترنت */
+(()=>{
+/* البيانات الكبيرة تتحفظ في الكاش مش في localStorage */
+load=async u=>{const r=await fetch(u);if(!r.ok)throw 0;const j=await r.json();return j.data||j};
+
+async function download(say){
+ const c=await caches.open('athar-data');
+ const put=(path,data)=>c.put(Q+path,new Response(JSON.stringify({data}),{headers:{'Content-Type':'application/json'}}));
+ const full=async ed=>(await load(Q+'quran/'+ed)).surahs;
+
+ say('بننزّل المصحف...');
+ const s=await full('quran-uthmani'),pages={};
+ for(const x of s){
+  const info={number:x.number,name:x.name,revelationType:x.revelationType};
+  await put(`surah/${x.number}/quran-uthmani`,x);
+  for(const a of x.ayahs){const v={...a,surah:info};(pages[a.page]??=[]).push(v);
+   await put(`ayah/${x.number}:${a.numberInSurah}/quran-uthmani`,v)}
+ }
+ for(const p in pages)await put(`page/${p}/quran-uthmani`,{ayahs:pages[p]});
+ await put('surah',s.map(x=>({number:x.number,name:x.name,numberOfAyahs:x.ayahs.length,revelationType:x.revelationType})));
+
+ say('بننزّل التفسير والبحث...');
+ for(const x of await full('ar.muyassar'))for(const a of x.ayahs){
+  const v={...a,surah:{number:x.number,name:x.name,revelationType:x.revelationType}};
+  await put(`ayah/${x.number}:${a.numberInSurah}/ar.muyassar`,v);await put(`ayah/${a.number}/ar.muyassar`,v);
+ }
+ say('بننزّل الأذكار والأحاديث...');
+ await c.addAll([Q+'quran/quran-simple-clean',HISN,
+  'https://raw.githubusercontent.com/nawafalqari/azkar-api/56df51279ab6eb86dc2f6202c7de26c8948331c1/azkar.json',
+  'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json']);
+
+ Object.keys(localStorage).filter(k=>/^athar_(p\d+|s\d+|surahs|hisn|azkar|nawawi|taf|z\d)/.test(k)).forEach(k=>localStorage.removeItem(k));
+ set('offline',true);navigator.storage?.persist?.();
+}
+
+let busy=false,msg='';
+async function start(){
+ if(busy||!window.caches)return;busy=true;
+ const say=t=>{msg=t;const n=$('off');if(n)n.textContent=t};
+ try{await download(say);say('✅ جاهز للعمل بدون إنترنت')}
+ catch{say('التنزيل ماكملش، تأكد من النت ودوس تاني')}
+ busy=false;
+}
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const c=card('📥 بدون إنترنت');
+ el('p',msg||(get('offline',false)?'✅ المحتوى متنزّل':'لسه متنزّلش'),'',c).id='off';
+ btn('تنزيل / تحديث',start,'light item',c);
+};
+if(!get('offline',false)&&navigator.onLine)start();
+go('home');
+})();
+</script>
 </body>
 </html>
