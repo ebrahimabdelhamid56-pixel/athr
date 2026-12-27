@@ -553,5 +553,118 @@ V.steps=async x=>{
 go('home');
 })();
 </script>
+<script>
+/* أثر: زر البحث ومنع الزوم والبحث في الآيات */
+(()=>{
+/* منع الزوم */
+document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
+document.head.insertAdjacentHTML('beforeend','<style>html,body{touch-action:pan-x pan-y}button{touch-action:manipulation;user-select:none;-webkit-user-select:none}input,select{font-size:16px!important}</style>');
+['gesturestart','gesturechange','dblclick'].forEach(e=>document.addEventListener(e,x=>x.preventDefault(),{passive:false}));
+
+/* زر Enter في أي خانة بحث يقفل الكيبورد ويعرض النتايج */
+document.addEventListener('keydown',e=>{const i=e.target;
+ if(e.key!=='Enter'||i.tagName!=='INPUT'||i.type==='password')return;
+ e.preventDefault();i.dispatchEvent(new Event('input'));i.dispatchEvent(new Event('change'));i.blur()});
+
+/* البحث في القرآن */
+let all=null,pending=null,word='';
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
+V.find=()=>{
+ el('h2','🔎 البحث في الآيات');
+ const q=el('input');q.type='search';q.enterKeyHint='search';q.placeholder='اكتب كلمة، مثلًا: فذكر';q.value=word;
+ let out;
+ const run=async()=>{word=q.value;const w=norm(word);out.textContent='';
+  if(w.length<2)return void(out.textContent='اكتب حرفين على الأقل');
+  out.textContent='جاري البحث...';
+  try{if(!all){const r=await (await fetch(Q+'quran/quran-simple-clean')).json();
+    all=r.data.surahs.flatMap(s=>s.ayahs.map(a=>({s:s.name,n:a.numberInSurah,p:a.page,t:a.text,k:norm(a.text)})))}
+   const found=all.filter(a=>a.k.includes(w));out.textContent='';
+   el('p',`عدد الآيات: ${found.length.toLocaleString('ar-EG')}`,'',out);
+   found.slice(0,200).forEach(a=>{const b=btn('',()=>{pending=a;go('page',a.p)},'light item',out);
+    el('div',a.t,'ayah',b);el('small',`${a.s} — آية ${a.n} — صفحة ${a.p}`,'',b)});
+   if(found.length>200)el('p','ظاهر أول ٢٠٠ نتيجة، اكتب كلمة كمان عشان تحدد أكتر.','',out);
+  }catch{out.textContent='البحث محتاج إنترنت.'}
+ };
+ btn('بحث',run,'item');out=el('div','');
+ q.onchange=run;if(word)run();
+};
+
+const oldPage=V.page;
+V.page=async p=>{const a=pending;pending=null;await oldPage(p);
+ if(!a)return;
+ const i=all.filter(x=>x.p===a.p).indexOf(a),s=$('app').querySelectorAll('.text span')[i];
+ if(s){s.classList.add('sel');s.scrollIntoView({block:'center'})}};
+
+const oldQuran=V.quran;
+V.quran=a=>{oldQuran(a);$('app').prepend(btn('🔎 ابحث بآية أو كلمة',()=>go('find'),'gold item'))};
+go('home');
+})();
+</script>
+<script>
+/* أثر: شرح الآيات وقصص الأنبياء وإشعار الصلاة على النبي */
+(()=>{
+document.head.insertAdjacentHTML('beforeend','<style>.modal .card{max-height:75vh;overflow:auto;width:100%;line-height:2}</style>');
+
+/* شرح الآية: زرار 📖 في مشغل التلاوة */
+async function explain(){
+ const u=audio.src,x=u.match(/(\d{3})(\d{3})\.mp3/),ref=x?`${+x[1]}:${+x[2]}`:u.match(/(\d+)\.mp3/)?.[1];
+ if(!ref)return;audio.pause();const pb=document.querySelector('.player button');if(pb)pb.textContent='▶';
+ const m=el('div','','modal',document.body),c=el('div','','card',m),p=el('p','جاري التحميل...','',c);
+ btn('إغلاق',()=>m.remove(),'item',c);
+ try{const d=await load(Q+`ayah/${ref}/ar.muyassar`,'taf'+ref);
+  p.textContent=d.text;
+  const h=el('h3',`${d.surah.name} — آية ${d.numberInSurah} (${d.surah.revelationType==='Meccan'?'سورة مكية':'سورة مدنية'})`);
+  c.prepend(h);el('small','التفسير الميسر','',c);
+ }catch{p.textContent='الشرح محتاج إنترنت.'}
+}
+audio.addEventListener('play',()=>{const b=document.querySelector('.player');
+ if(b&&!b.querySelector('.tf'))btn('📖 الشرح',explain,'gold tf',b)});
+
+/* قصص الأنبياء */
+const P=[
+['آدم','أول البشر. خلقه الله وأسجد له الملائكة، فأبى إبليس. أكل من الشجرة ثم تاب فتاب الله عليه.','البقرة، الأعراف، طه'],
+['إدريس','وصفه الله بأنه صدّيق نبي، ورفعه مكانًا عليًا.','مريم، الأنبياء'],
+['نوح','دعا قومه ألف سنة إلا خمسين عامًا، ثم صنع السفينة ونجا المؤمنون من الطوفان.','هود، نوح'],
+['هود','أرسله الله إلى عاد، فاستكبروا بقوتهم فأهلكتهم ريح شديدة.','الأعراف، هود، الأحقاف'],
+['صالح','أرسله الله إلى ثمود، وكانت آيته الناقة، فعقروها فأخذتهم الصيحة.','الأعراف، هود، الشمس'],
+['إبراهيم','خليل الرحمن. حطم الأصنام، فألقوه في النار فكانت بردًا وسلامًا، ورفع قواعد الكعبة مع ابنه إسماعيل.','البقرة، إبراهيم، الأنبياء، الصافات'],
+['لوط','دعا قومه لترك الفاحشة فكذبوه، فنجاه الله وأهله إلا امرأته.','هود، الحجر، العنكبوت'],
+['إسماعيل','ابن إبراهيم. صبر وسلّم لأمر الله ففداه بذبح عظيم، وشارك في بناء الكعبة.','البقرة، مريم، الصافات'],
+['إسحاق','بشّر الله به إبراهيم وزوجته على كِبَر، وجعله نبيًا من الصالحين.','هود، الصافات'],
+['يعقوب','صبر صبرًا جميلًا على فراق يوسف، ولم ييأس من روح الله.','البقرة، يوسف'],
+['يوسف','رأى رؤيا صغيرًا، فحسده إخوته وألقوه في البئر، ثم بيع في مصر وسُجن ظلمًا، ثم مكّنه الله وعفا عن إخوته.','يوسف'],
+['أيوب','ابتُلي في صحته وأهله فصبر ودعا ربه، فكشف عنه الضر.','الأنبياء، ص'],
+['شعيب','أرسله الله إلى مدين، ونهاهم عن الغش في الكيل والميزان.','الأعراف، هود، الشعراء'],
+['موسى','كليم الله. ألقته أمه في اليم فتربى في بيت فرعون، ثم أرسله الله إليه، وشق له البحر ونجى بني إسرائيل، وأنزل عليه التوراة.','الأعراف، طه، القصص'],
+['هارون','أخو موسى ووزيره، وكان أفصح لسانًا، وخلفه في قومه.','طه، القصص'],
+['ذو الكفل','ذكره الله مع الصابرين والأخيار.','الأنبياء، ص'],
+['داود','قتل جالوت، وآتاه الله الملك والزبور، وألان له الحديد.','البقرة، سبأ، ص'],
+['سليمان','ورث داود، وعلّمه الله منطق الطير، وسخر له الريح والجن، وأسلمت معه ملكة سبأ.','النمل، سبأ، ص'],
+['إلياس','دعا قومه لترك عبادة «بعل» وعبادة الله وحده.','الصافات'],
+['اليسع','ذكره الله من الأخيار المفضلين.','الأنعام، ص'],
+['يونس','خرج مغاضبًا فالتقمه الحوت، فسبّح في الظلمات فنجاه الله، وآمن قومه.','يونس، الأنبياء، الصافات'],
+['زكريا','كفل مريم، ودعا ربه على كِبَر فرزقه يحيى.','آل عمران، مريم'],
+['يحيى','آتاه الله الحكم صبيًا، وكان برًا بوالديه.','مريم'],
+['عيسى','ولدته مريم من غير أب، وتكلم في المهد، وأيده الله بالمعجزات وآتاه الإنجيل، ورفعه إليه.','آل عمران، المائدة، مريم'],
+['محمد ﷺ','خاتم الأنبياء والمرسلين، أرسله الله رحمة للعالمين، وأنزل عليه القرآن.','الأحزاب، الفتح، محمد']];
+V.prophets=()=>{el('h2','📜 قصص الأنبياء');P.forEach((x,i)=>btn(x[0],()=>go('prophet',i),'light item'))};
+V.prophet=i=>{const [n,s,r]=P[i],c=card('قصة '+n);el('p',s,'',c);el('small','اقرأ القصة في سور: '+r,'',c);
+ btn('🔊 اسمع',()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='ar-SA';speechSynthesis.speak(u)},'gold item',c);
+ btn('⏹ إيقاف',()=>speechSynthesis.cancel(),'light item',c)};
+const oldLinks=links;links=()=>{const c=oldLinks();btn('📜 قصص الأنبياء',()=>go('prophets'),'light item',c);return c};
+
+/* إشعار والتليفون مقفول: يشتغل بعد تحويله لتطبيق بـ Capacitor فقط */
+async function schedule(){
+ const L=window.Capacitor?.Plugins?.LocalNotifications;if(!L)return;
+ await L.requestPermissions();
+ const old=await L.getPending();if(old.notifications.length)await L.cancel(old);
+ const m=get('every',0);if(!m)return;
+ await L.schedule({notifications:Array.from({length:60},(_,i)=>({id:i+1,title:'أثر',body:'صلِّ على النبي ﷺ',sound:'salawat.wav',schedule:{at:new Date(Date.now()+(i+1)*m*6e4),allowWhileIdle:true}}))});
+}
+document.addEventListener('change',()=>setTimeout(schedule,200));
+schedule();
+go('home');
+})();
+</script>
 </body>
 </html>
