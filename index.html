@@ -666,5 +666,225 @@ schedule();
 go('home');
 })();
 </script>
+<script>
+/* أثر: التذكير على الشاشة والبحث الفوري والورد والدروس */
+(()=>{
+document.head.insertAdjacentHTML('beforeend','<style>[hidden]{display:none!important}iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px}nav button{font-size:9px}</style>');
+
+/* التذكير يظهر على الشاشة بس من غير إشعار */
+const oldToast=toast;
+toast=t=>{
+ if(!t.startsWith('اللهم صل'))return oldToast(t);
+ const pick=get('remind',DK[DK.length-1]);
+ const text=pick==='all'?DK[Math.floor(Math.random()*DK.length)]:pick;
+ document.querySelector('.rem')?.remove();
+ const m=el('div','','modal rem',document.body),c=el('div','','card',m);
+ el('p',text,'ayah',c);btn('تم',()=>m.remove(),'item',c);
+ setTimeout(()=>m.remove(),15000);
+ if(get('voice',false)){const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';speechSynthesis.speak(u)}
+};
+
+/* الرئيسية: نوع التذكير وتصفير الورد */
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const cards=[...$('app').querySelectorAll('.card')];
+ const s=cards.find(c=>c.querySelector('h3')?.textContent.startsWith('صلّ على'));
+ if(s){el('p','ذكّرني بـ:','',s);const sel=el('select','','',s);
+  DK.forEach(d=>sel.add(new Option(d,d)));sel.add(new Option('كل الأذكار بالتناوب','all'));
+  sel.value=get('remind',DK[DK.length-1]);sel.onchange=()=>set('remind',sel.value)}
+ const w=cards.find(c=>[...c.querySelectorAll('button')].some(b=>b.textContent.includes('أتممت القراءة')));
+ if(w){btn('↩️ تراجع عن آخر ورد',()=>{set('day',Math.max(0,get('day',0)-1));go('home')},'light',w);
+  btn('🔄 ابدأ من أول وجديد',()=>{if(confirm('ترجع لأول الختمة؟')){set('day',0);go('home')}},'light',w)}
+};
+
+/* البحث في الآيات وإنت بتكتب */
+const oldFind=V.find;
+V.find=()=>{oldFind();const q=$('app').querySelector('input[type=search]');let t;
+ q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>q.dispatchEvent(new Event('change')),500)}};
+
+/* دروس وعبر */
+const yt=u=>u?.match(/(?:youtu\.be\/|v=|shorts\/|live\/|embed\/)([\w-]{11})/)?.[1];
+TABS.lessons='🎓 دروس';
+V.lessons=async()=>{
+ const box=el('div','جاري التحميل...');
+ let pub=[];try{const r=await fetch('./lessons.json',{cache:'no-store'});if(r.ok)pub=await r.json()}catch{}
+ if(!box.isConnected)return;box.textContent='';
+ const list=unlocked?get('lessons',pub):pub;
+ const save=l=>{set('lessons',l);go('lessons')};
+ if(unlocked){const c=el('div','','card',box);el('h3','➕ إضافة درس','',c);
+  const n=el('input','','',c);n.placeholder='اسم الدرس والشيخ';
+  const u=el('input','','',c);u.placeholder='رابط يوتيوب';
+  btn('حفظ',()=>{if(!n.value.trim()||!yt(u.value))return toast('اكتب الاسم ورابط يوتيوب صحيح');save([{n:n.value.trim(),id:yt(u.value)},...list])},'item',c);
+  btn('⬇️ تنزيل lessons.json للنشر',()=>{const a=el('a','','',document.body);a.href=URL.createObjectURL(new Blob([JSON.stringify(list)],{type:'application/json'}));a.download='lessons.json';a.click();a.remove()},'gold item',c)}
+ if(!list.length)el('p','لسه مفيش دروس.','',box);
+ list.forEach((x,i)=>{if(!/^[\w-]{11}$/.test(x.id))return;const c=el('div','','card',box);el('h3',x.n,'',c);
+  const f=el('iframe','','',c);f.src='https://www.youtube-nocookie.com/embed/'+x.id;f.loading='lazy';f.allowFullscreen=true;
+  if(unlocked)btn('حذف',()=>{if(confirm('تحذف الدرس؟'))save(list.filter((_,j)=>j!==i))},'light',c)});
+};
+go('home');
+})();
+</script>
+<script>
+/* أثر: القصص والسيرة المفصلة وإصلاح الأذكار */
+(()=>{
+/* مصدر بديل للأذكار لو الأول مش بيفتح */
+const oldLoad=load;
+load=async(u,k)=>{try{return await oldLoad(u,k)}catch(e){if(u!==HISN)throw e;return oldLoad('https://cdn.jsdelivr.net/gh/rn0x/Adhkar-json@main/adhkar.json',k)}};
+
+const P=[
+['آدم','أخبر الله الملائكة أنه جاعل في الأرض خليفة، وخلق آدم من طين ونفخ فيه من روحه وعلمه الأسماء كلها. أمر الملائكة بالسجود له فسجدوا إلا إبليس استكبر. أسكنه الله الجنة مع زوجه ونهاهما عن شجرة واحدة، فوسوس لهما الشيطان فأكلا منها. ندما وقالا: ربنا ظلمنا أنفسنا، فتاب الله عليهما وأهبطهما إلى الأرض، ووعد من اتبع هداه ألا يضل ولا يشقى. وقتل أحد ابنيه أخاه حسدًا، فكانت أول جريمة قتل.'],
+['إدريس','ذكره الله في سورتي مريم والأنبياء، ووصفه بأنه صدّيق نبي ومن الصابرين، وأنه رفعه مكانًا عليًا. ولقيه النبي ﷺ ليلة المعراج في السماء الرابعة.'],
+['نوح','بعثه الله لقوم عبدوا الأصنام، فدعاهم ليلًا ونهارًا وسرًا وجهارًا ألف سنة إلا خمسين عامًا، فما آمن معه إلا قليل. أمره الله بصنع السفينة، فكان قومه يسخرون منه. ثم فار التنور ونزل المطر وتفجرت الأرض، فحمل المؤمنين ومن كل زوجين اثنين. رفض ابنه أن يركب وظن أن الجبل يعصمه فغرق. ثم استوت السفينة على الجودي ونجا المؤمنون.'],
+['هود','أرسله الله إلى عاد بالأحقاف، وكانوا أقوياء يبنون القصور. دعاهم لعبادة الله فاتهموه بالسفه وتحدوه أن يأتيهم بالعذاب. رأوا سحابًا فظنوه مطرًا، فإذا هو ريح عاتية سبع ليال وثمانية أيام أهلكتهم، ونجا هود ومن آمن.'],
+['صالح','أرسله الله إلى ثمود الذين ينحتون البيوت في الجبال. طلبوا آية، فأخرج الله لهم الناقة، لها يوم تشرب فيه ولهم يوم. فعقروها، فأمهلهم صالح ثلاثة أيام، ثم أخذتهم الصيحة والرجفة، ونجا المؤمنون.'],
+['إبراهيم','تفكر في الكوكب والقمر والشمس ليقيم الحجة على قومه، ودعا أباه برفق. حطم الأصنام إلا كبيرها، فألقوه في النار فكانت بردًا وسلامًا. هاجر، وترك هاجر وابنه إسماعيل بوادٍ غير ذي زرع بأمر الله. ثم رأى أنه يذبح ابنه فاستسلما لأمر الله، ففداه بذبح عظيم. ورفع قواعد الكعبة وأذّن في الناس بالحج.'],
+['لوط','آمن بإبراهيم وهاجر معه، ثم أرسله الله إلى قوم يأتون الفاحشة، فنهاهم فهددوه بالإخراج. جاءته الملائكة في صورة ضيوف، وأمرته أن يسري بأهله ليلًا. ونزل العذاب صباحًا فجعل عاليها سافلها، وهلكت امرأته مع الهالكين.'],
+['إسماعيل','نشأ بمكة وتفجرت زمزم له ولأمه. قال لأبيه: افعل ما تؤمر ستجدني إن شاء الله من الصابرين. شارك في بناء الكعبة، وكان صادق الوعد يأمر أهله بالصلاة والزكاة.'],
+['إسحاق','بشرت الملائكة به إبراهيم وزوجته سارة وهي عجوز، فتعجبت، فقالوا: أتعجبين من أمر الله. جعله الله نبيًا مباركًا، ومن ذريته يعقوب وأنبياء بني إسرائيل.'],
+['يعقوب','هو إسرائيل. فقد يوسف فصبر صبرًا جميلًا، وابيضت عيناه من الحزن، ولم ييأس من روح الله. رد الله بصره بقميص يوسف وجمعه به. ووصى أبناءه عند موته بعبادة الله وحده.'],
+['يوسف','رأى أحد عشر كوكبًا والشمس والقمر ساجدين له. حسده إخوته فألقوه في الجب، فالتقطته قافلة وبيع في مصر. راودته امرأة العزيز فاستعصم، وسُجن ظلمًا فدعا من معه إلى التوحيد. فسر رؤيا الملك، فظهرت براءته وتولى خزائن الأرض ودبر أمر سنوات القحط. جاءه إخوته فعفا عنهم وقال: لا تثريب عليكم اليوم، وتحققت رؤياه.'],
+['أيوب','ابتلي بمرض شديد وفقد أهله، فصبر ونادى ربه: مسني الضر وأنت أرحم الراحمين. أمره الله أن يركض برجله، فخرج ماء اغتسل منه وشرب فشفي، ورد الله إليه أهله ومثلهم معهم.'],
+['شعيب','أرسله الله إلى مدين، وكانوا يطففون الكيل ويقطعون الطريق. نصحهم فسخروا منه وهددوه بالرجم والإخراج، فأخذهم العذاب ونجا المؤمنون.'],
+['موسى','ولد وفرعون يذبح أبناء بني إسرائيل، فألقته أمه في اليم، فتربى في قصر فرعون ورده الله إلى أمه لترضعه. قتل رجلًا خطأ فخرج إلى مدين وتزوج هناك. وفي طريق عودته كلمه الله عند الطور وأرسله إلى فرعون بالعصا واليد. غلب السحرة فآمنوا، وتتابعت الآيات على قوم فرعون. خرج ببني إسرائيل فانفلق البحر وغرق فرعون. ثم أنزلت عليه التوراة، وعبد قومه العجل في غيابه، ورفضوا دخول الأرض المقدسة فتاهوا أربعين سنة. وله رحلة مع الخضر في سورة الكهف.'],
+['هارون','أخو موسى، سأل موسى ربه أن يجعله وزيرًا له. ذهبا معًا إلى فرعون. واستخلفه في قومه، فنهاهم عن عبادة العجل فاستضعفوه.'],
+['ذو الكفل','ذكره الله في الأنبياء وص مع الصابرين والأخيار، ولم يفصل القرآن قصته.'],
+['داود','قتل وهو شاب جالوت، فآتاه الله الملك والحكمة والزبور. كانت الجبال والطير تسبح معه، وألان له الحديد فصنع الدروع. حكم بين الخصمين واستغفر ربه وأناب.'],
+['سليمان','ورث داود، وسأل ملكًا لا ينبغي لأحد بعده، فسخرت له الريح والجن، وفهم منطق الطير والنمل. أخبره الهدهد بملكة سبأ وقومها يسجدون للشمس، فدعاها فجاءته وأسلمت. ومات متكئًا على عصاه، فلم تعلم الجن حتى أكلتها دابة الأرض.'],
+['إلياس','أرسل إلى قوم يعبدون صنمًا اسمه بعل، فدعاهم إلى أحسن الخالقين فكذبوه، وترك الله له ذكرًا حسنًا.'],
+['اليسع','ذكره الله في الأنعام وص من الأخيار الذين فضلهم، ولم يفصل القرآن قصته.'],
+['يونس','دعا قومه فأبطؤوا، فخرج مغاضبًا وركب سفينة، ووقعت عليه القرعة فالتقمه الحوت. نادى في الظلمات: لا إله إلا أنت سبحانك إني كنت من الظالمين، فنجاه الله. وآمن قومه، أكثر من مئة ألف، فرفع عنهم العذاب.'],
+['زكريا','كفل مريم، وكان يجد عندها رزقًا. دعا ربه خفية وقد كبر وامرأته عاقر، فبشره بيحيى، وجعل آيته ألا يكلم الناس ثلاث ليال.'],
+['يحيى','آتاه الله الحكم صبيًا، وكان تقيًا برًا بوالديه، لم يكن جبارًا عصيًا، وسلم الله عليه يوم ولد ويوم يموت ويوم يبعث.'],
+['عيسى','بشرت الملائكة مريم به، فولدته عند جذع النخلة من غير أب، وتكلم في المهد مبرئًا أمه. أيده الله فكان يبرئ الأكمه والأبرص ويحيي الموتى بإذن الله، وأنزل عليه الإنجيل، وآمن به الحواريون ونزلت المائدة. أراد أعداؤه قتله فما قتلوه وما صلبوه، بل رفعه الله إليه، وينزل آخر الزمان.']];
+V.prophets=()=>{el('h2','📜 قصص الأنبياء');[...P.map(x=>x[0]),'محمد ﷺ'].forEach((n,i)=>btn(n,()=>i<P.length?go('prophet',i):go('sira'),'light item'))};
+V.prophet=i=>{const [n,s]=P[i],c=card('قصة '+n);el('p',s,'',c);
+ btn('🔊 اسمع',()=>{speechSynthesis.cancel();s.split('.').filter(Boolean).forEach(t=>{const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';speechSynthesis.speak(u)})},'gold item',c);
+ btn('⏹ إيقاف',()=>speechSynthesis.cancel(),'light item',c);
+ if(i<P.length-1)btn('القصة التالية: '+P[i+1][0],()=>go('prophet',i+1),'item',c)};
+
+SIRA.splice(0,SIRA.length,
+['المولد','ولد ﷺ بمكة عام الفيل. مات أبوه قبل ولادته، وأرضعته حليمة السعدية.'],
+['الطفولة','ماتت أمه وهو ابن ست سنين، فكفله جده عبد المطلب ثم عمه أبو طالب.'],
+['الشباب','رعى الغنم وعمل بالتجارة، وعرف بالصادق الأمين.'],
+['الزواج','تزوج خديجة رضي الله عنها وعمره خمس وعشرون، ورزق منها أولاده إلا إبراهيم.'],
+['بناء الكعبة','حكم بين قريش في وضع الحجر الأسود فحقن الدماء.'],
+['الوحي','في الأربعين نزل عليه جبريل بغار حراء بقوله: اقرأ. فثبتته خديجة.'],
+['الدعوة','دعا سرًا ثلاث سنين، فآمنت خديجة وأبو بكر وعلي وزيد، ثم جهر بها فآذته قريش.'],
+['الحبشة','هاجر بعض الصحابة إلى النجاشي فأكرمهم.'],
+['الحصار','حوصر المسلمون وبنو هاشم في الشعب نحو ثلاث سنين.'],
+['عام الحزن','ماتت خديجة وأبو طالب، ثم خرج إلى الطائف فآذوه فصبر ودعا لهم.'],
+['الإسراء','أسري به ليلًا على البراق من المسجد الحرام إلى المسجد الأقصى، وصلى بالأنبياء إمامًا.'],
+['المعراج','عرج به إلى السماوات، فلقي آدم ثم يحيى وعيسى، ثم يوسف، ثم إدريس، ثم هارون، ثم موسى، ثم إبراهيم. وبلغ سدرة المنتهى، وفرضت الصلاة خمسين ثم خففت إلى خمس.'],
+['العقبة','بايعه الأنصار بيعتين على الإيمان والنصرة.'],
+['الهجرة','خرج مع أبي بكر واختبآ في غار ثور، ووصلا المدينة، فبنى المسجد وآخى بين المهاجرين والأنصار.'],
+['بدر 2 هـ','نصر الله نحو ثلاثمئة مسلم على نحو ألف من المشركين.'],
+['أحد 3 هـ','خالف الرماة الأمر فأصيب المسلمون، واستشهد حمزة.'],
+['الخندق 5 هـ','حفروا الخندق برأي سلمان، فرد الله الأحزاب بالريح.'],
+['الحديبية 6 هـ','صلح سماه الله فتحًا مبينًا، انتشر بعده الإسلام.'],
+['خيبر 7 هـ','فتح خيبر، وأرسل قبلها رسائل إلى الملوك.'],
+['فتح مكة 8 هـ','دخلها متواضعًا وحطم الأصنام وقال: اذهبوا فأنتم الطلقاء.'],
+['حنين وتبوك','انتصر في حنين سنة 8، وخرج إلى تبوك سنة 9 وأتته الوفود.'],
+['حجة الوداع 10 هـ','خطب فأوصى بحرمة الدماء والأموال وبالنساء خيرًا.'],
+['الوفاة 11 هـ','مرض وأمر أبا بكر أن يصلي بالناس، وتوفي في ربيع الأول وعمره ثلاث وستون سنة.']);
+go('home');
+})();
+</script>
+<script>
+/* أثر: دروس وعبر */
+(()=>{
+const more=TABS.more;delete TABS.more;
+TABS.lessons='🎓 دروس وعبر';TABS.more=more;
+
+const yt=u=>u?.match(/(?:youtu\.be\/|v=|shorts\/|live\/|embed\/)([\w-]{11})/)?.[1];
+V.lessons=async()=>{
+ const box=el('div','جاري التحميل...');
+ let pub=[];try{const r=await fetch('./lessons.json',{cache:'no-store'});if(r.ok)pub=await r.json()}catch{}
+ if(!box.isConnected)return;box.textContent='';el('h2','🎓 دروس وعبر','',box);
+ const list=unlocked?get('lessons',pub):pub;
+ const save=l=>{set('lessons',l);go('lessons')};
+ if(unlocked){
+  const c=el('div','','card',box);el('h3','➕ إضافة فيديو','',c);
+  const n=el('input','','',c);n.placeholder='عنوان الدرس واسم الشيخ';
+  const d=el('input','','',c);d.placeholder='وصف الفيديو';
+  const u=el('input','','',c);u.placeholder='رابط الفيديو من يوتيوب';
+  btn('حفظ',()=>{const id=yt(u.value);if(!n.value.trim()||!id)return toast('اكتب العنوان ورابط يوتيوب صحيح');
+   save([{n:n.value.trim(),d:d.value.trim(),id},...list])},'item',c);
+  btn('⬇️ تنزيل lessons.json للنشر',()=>{const a=el('a','','',document.body);a.href=URL.createObjectURL(new Blob([JSON.stringify(list)],{type:'application/json'}));a.download='lessons.json';a.click();a.remove()},'gold item',c);
+ }
+ if(!list.length)el('p','لسه مفيش دروس.','',box);
+ list.forEach((x,i)=>{if(!/^[\w-]{11}$/.test(x.id))return;
+  const c=el('div','','card',box);el('h3',x.n,'',c);if(x.d)el('p',x.d,'',c);
+  const f=el('iframe','','',c);f.src='https://www.youtube-nocookie.com/embed/'+x.id;f.loading='lazy';f.allowFullscreen=true;
+  if(unlocked)btn('حذف',()=>{if(confirm('تحذف الفيديو؟'))save(list.filter((_,j)=>j!==i))},'light',c)});
+};
+
+/* زرار الدروس جوه لوحة التحكم */
+const oldAdmin=V.admin;
+V.admin=s=>{oldAdmin(s);if(unlocked)$('app').append(btn('🎓 دروس: إضافة فيديو',()=>go('lessons'),'gold item'))};
+go('home');
+})();
+</script>
+<script>
+/* أثر: رفع فيديو وصورة من الجهاز */
+(()=>{
+const SB='';   // رابط مشروع Supabase
+const KEY='';  // anon key
+let token='';
+const H=()=>({apikey:KEY,Authorization:'Bearer '+(token||KEY)});
+
+/* التخزين على الجهاز لو Supabase لسه مش مربوط */
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('athar',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=no});
+const run=async(mode,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('m',mode),r=fn(t.objectStore('m'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=no})};
+
+async function all(){
+ if(SB){const r=await fetch(SB+'/rest/v1/lessons?order=at.desc',{headers:H()});if(!r.ok)throw 0;return r.json()}
+ const [v,k]=await Promise.all([run('readonly',s=>s.getAll()),run('readonly',s=>s.getAllKeys())]);
+ return v.map((x,i)=>({...x,id:k[i],url:URL.createObjectURL(x.file)})).reverse();
+}
+async function add(file,title,descr){
+ const type=file.type;
+ if(!SB)return run('readwrite',s=>s.add({file,title,descr,type}));
+ const name=Date.now()+'.'+file.name.split('.').pop();
+ let r=await fetch(`${SB}/storage/v1/object/lessons/${name}`,{method:'POST',headers:{...H(),'Content-Type':type},body:file});
+ if(!r.ok)throw 0;
+ r=await fetch(SB+'/rest/v1/lessons',{method:'POST',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({title,descr,type,url:`${SB}/storage/v1/object/public/lessons/${name}`})});
+ if(!r.ok)throw 0;
+}
+async function remove(x){
+ if(!SB)return run('readwrite',s=>s.delete(x.id));
+ await fetch(`${SB}/storage/v1/object/lessons/${x.url.split('/').pop()}`,{method:'DELETE',headers:H()});
+ const r=await fetch(`${SB}/rest/v1/lessons?id=eq.${x.id}`,{method:'DELETE',headers:H()});if(!r.ok)throw 0;
+}
+
+const old=V.lessons;
+V.lessons=async()=>{
+ const box=el('div','');
+ if(unlocked){
+  const c=el('div','','card',box);el('h3','📤 رفع من الجهاز','',c);
+  if(SB&&!token){
+   const m=el('input','','',c);m.type='email';m.placeholder='إيميل المدير';
+   const p=el('input','','',c);p.type='password';p.placeholder='الباسورد';
+   btn('دخول',async()=>{const r=await fetch(SB+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email:m.value,password:p.value})});
+    if(!r.ok)return toast('البيانات غير صحيحة');token=(await r.json()).access_token;go('lessons')},'item',c);
+  }else{
+   const f=el('input','','',c);f.type='file';f.accept='video/*,image/*';
+   const t=el('input','','',c);t.placeholder='العنوان';
+   const d=el('input','','',c);d.placeholder='الوصف أو العبرة';
+   const b=btn('حفظ',async()=>{const file=f.files[0];if(!file||!t.value.trim())return toast('اختار ملف واكتب العنوان');
+    b.disabled=true;b.textContent='جاري الرفع...';
+    try{await add(file,t.value.trim(),d.value.trim());toast('تم الحفظ');go('lessons')}
+    catch{toast('فشل الرفع، غالبًا الملف كبير');b.disabled=false;b.textContent='حفظ'}},'item',c);
+  }
+ }
+ const older=old();
+ try{const list=await all();list.forEach(x=>{const c=el('div','','card',box);el('h3',x.title,'',c);if(x.descr)el('p',x.descr,'',c);
+   const m=el(x.type.startsWith('image')?'img':'video','','',c);m.src=x.url;m.style.cssText='width:100%;border-radius:14px';m.controls=true;m.playsInline=true;m.preload='metadata';
+   if(unlocked&&(!SB||token))btn('حذف',async()=>{if(confirm('تحذفه؟')){try{await remove(x);go('lessons')}catch{toast('فشل الحذف')}}},'light',c)});
+ }catch{el('p','تعذر تحميل الدروس.','',box)}
+ await older;
+};
+go('home');
+})();
+</script>
 </body>
 </html>
