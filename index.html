@@ -1021,5 +1021,72 @@ if(!get('offline',false)&&navigator.onLine)start();
 go('home');
 })();
 </script>
+<script>
+/* أثر: سرعة وأوفلاين وتعديل الدروس ونقل الفيديوهات */
+(()=>{
+const SB='';   // رابط مشروع Supabase
+const KEY='';  // anon key
+let token='';
+
+/* من الكاش الأول */
+load=async u=>{
+ const c=window.caches&&await caches.open('athar-data');
+ let r=c&&await c.match(u,{ignoreVary:true});
+ if(!r){
+  try{r=await fetch(u);if(!r.ok)throw 0}
+  catch(e){if(u!==HISN)throw e;r=await fetch('https://cdn.jsdelivr.net/gh/rn0x/Adhkar-json@main/adhkar.json');if(!r.ok)throw e}
+  c&&await c.put(u,r.clone()).catch(()=>{});
+ }
+ const j=await r.json();return j.data||j;
+};
+[HISN,Q+'surah','https://raw.githubusercontent.com/nawafalqari/azkar-api/56df51279ab6eb86dc2f6202c7de26c8948331c1/azkar.json','https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json'].forEach(u=>load(u).catch(()=>{}));
+
+const store=async(mode,fn)=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('athar',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=no});
+ return new Promise((ok,no)=>{const t=db.transaction('m',mode),q=fn(t.objectStore('m'));t.oncomplete=()=>ok(q.result);t.onerror=no})};
+const api=async(path,method,body,type='application/json')=>{const r=await fetch(SB+path,{method,headers:{apikey:KEY,Authorization:'Bearer '+(token||KEY),'Content-Type':type},body});if(!r.ok)throw 0;return r};
+
+async function move(say){
+ const items=await store('readonly',s=>s.getAll()),ids=await store('readonly',s=>s.getAllKeys());let done=0,fail=[];
+ for(let i=0;i<items.length;i++){const x=items[i];if(x.moved){done++;continue}
+  say(`جاري رفع ${i+1} من ${items.length}...`);
+  try{const name=Date.now()+'-'+i+'.'+(x.file.name?.split('.').pop()||'mp4');
+   await api('/storage/v1/object/lessons/'+name,'POST',x.file,x.type);
+   await api('/rest/v1/lessons','POST',JSON.stringify({title:x.title,descr:x.descr,type:x.type,url:`${SB}/storage/v1/object/public/lessons/${name}`}));
+   await store('readwrite',s=>s.put({...x,moved:true},ids[i]));done++;
+  }catch{fail.push(x.title+' ('+(x.file.size/1048576).toFixed(0)+' ميجا)')}
+ }
+ say(`اترفع ${done} من ${items.length}`+(fail.length?'، وماترفعش: '+fail.join('، '):''));
+}
+
+const old=V.lessons;
+V.lessons=async()=>{
+ await old();
+ if(!unlocked)return;
+ const app=$('app');
+ /* زر تعديل */
+ const items=await store('readonly',s=>s.getAll()),ids=await store('readonly',s=>s.getAllKeys());
+ const cards=[...app.querySelectorAll('.card')].filter(c=>c.querySelector('video,img'));
+ cards.forEach((c,i)=>{const n=items.length-1-i,m=c.querySelector('video,img');
+  btn('✏️ تعديل',async()=>{
+   const title=prompt('اسم الدرس أو الشيخ',c.querySelector('h3').textContent);if(!title)return;
+   const descr=prompt('الوصف',c.querySelector('p')?.textContent||'')??'';
+   try{if(m.src.startsWith('blob:')){await store('readwrite',s=>s.put({...items[n],title,descr},ids[n]))}
+    else{if(!token)return toast('سجل دخول من كارت النقل الأول');await api('/rest/v1/lessons?url=eq.'+encodeURIComponent(m.src.split('#')[0]),'PATCH',JSON.stringify({title,descr}))}
+    go('lessons')}catch{toast('فشل التعديل')}
+  },'light',c)});
+ /* نقل الفيديوهات */
+ if(!SB)return;
+ const box=el('div','','card');el('h3','☁️ نقل فيديوهات التليفون للكل','',box);
+ const mail=el('input','','',box);mail.type='email';mail.placeholder='إيميل المدير';
+ const pass=el('input','','',box);pass.type='password';pass.placeholder='الباسورد';
+ const st=el('p','','',box);
+ const b=btn('دخول ورفع الكل',async()=>{b.disabled=true;
+  try{token=(await (await api('/auth/v1/token?grant_type=password','POST',JSON.stringify({email:mail.value,password:pass.value}))).json()).access_token;
+   await move(t=>st.textContent=t)}catch{st.textContent='فشل الدخول أو الاتصال'}
+  b.disabled=false},'item',box);
+};
+go('home');
+})();
+</script>
 </body>
 </html>
