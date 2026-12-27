@@ -886,5 +886,29 @@ V.lessons=async()=>{
 go('home');
 })();
 </script>
+<script>
+/* أثر: ترتيب دروس وعبر وصورة الفيديو */
+(()=>{
+const old=V.lessons;
+V.lessons=async()=>{
+ await old();
+ const app=$('app'),title=app.querySelector('h2');
+ if(!title?.textContent.includes('دروس'))return;
+ app.prepend(title); // العنوان فوق خالص
+
+ // نشيل "لسه مفيش دروس" لو فيه درس
+ if(app.querySelector('video,img,iframe'))
+  [...app.querySelectorAll('p')].filter(p=>p.textContent==='لسه مفيش دروس.').forEach(p=>p.remove());
+
+ // أول لقطة من الفيديو تظهر كصورة
+ app.querySelectorAll('video').forEach(v=>{
+  if(v.src.includes('#t='))return;
+  v.preload='metadata';v.playsInline=true;v.style.background='#123';
+  v.src+='#t=0.1';
+ });
+};
+go('home');
+})();
+</script>
 </body>
 </html>
