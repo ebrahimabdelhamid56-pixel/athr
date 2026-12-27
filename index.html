@@ -393,5 +393,165 @@ const baseAdhkar=V.adhkar;V.adhkar=()=>{baseAdhkar();$('app').prepend(btn('★ �
 go('home');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
 </script>
+<script>
+/* أثر: الشكل الجديد */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{height:110px;margin:0;font-size:19px;display:flex;align-items:flex-end;justify-content:space-between;text-align:right}
+.tile.wide{grid-column:span 2}.tile i{font-size:42px;font-style:normal;align-self:flex-start;opacity:.85}
+.sura{display:flex;justify-content:space-between;width:100%;margin:0;background:var(--card);color:var(--green);border-radius:0;border-bottom:1px solid var(--border);padding:17px 12px;font:700 19px Amiri,serif}
+.sura small{color:var(--muted)}
+.zt{font:26px/2.3 "Amiri Quran",serif;text-align:center}
+.circle{width:110px;height:110px;border-radius:50%;padding:8px;display:block;margin:12px auto}
+.circle span{display:grid;place-content:center;width:100%;height:100%;border-radius:50%;background:var(--card);color:var(--text);font-size:30px}
+.player{position:fixed;bottom:100px;left:15%;right:15%;background:var(--card);border:1px solid var(--gold);border-radius:40px;padding:6px;display:flex;justify-content:space-between;align-items:center;z-index:6;color:var(--green)}
+.modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:25px;z-index:20}
+</style>`);
+const AR=n=>Number(n).toLocaleString('ar-EG');
+
+/* المصحف: الفهرس */
+const SP=[1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
+V.quran=async juz=>{
+ const t=el('div','','row');btn('السور',()=>go('quran'),juz?'light':'',t);btn('الأجزاء',()=>go('quran',1),juz?'':'light',t);
+ const q=el('input');q.placeholder='بحث...';const list=el('div','جاري التحميل...');
+ try{const names=juz?Array.from({length:30},(_,i)=>'الجزء '+AR(i+1)):(await load(Q+'surah','surahs')).map((s,i)=>AR(i+1)+'. '+s.name);
+  list.textContent='';
+  names.forEach((n,i)=>{const p=juz?(i?i*20+2:1):SP[i],b=btn('',()=>go('page',p),'sura',list);el('span',n,'',b);el('small','صفحة '+AR(p)+' ‹','',b)});
+  search(q,list);
+ }catch{list.textContent='تعذر التحميل، تأكد من الإنترنت.'}
+};
+
+/* التلاوة المتصلة: ياسر الدوسري */
+let bar,auto=false;
+const stop=()=>{audio.pause();audio.onended=audio.onerror=null;bar?.remove();bar=null};
+const navGo=go;go=(...a)=>{stop();navGo(...a)};
+const pad=n=>String(n).padStart(3,'0');
+function play(list,spans,i,p){
+ if(i>=list.length){if(p<604){auto=true;go('page',p+1)}else stop();return}
+ const a=list[i];spans.forEach(s=>s.classList.remove('sel'));spans[i].classList.add('sel');spans[i].scrollIntoView({block:'center',behavior:'smooth'});
+ if(!bar){bar=el('div','','player',document.body)}bar.textContent='';
+ el('b','  ياسر الدوسري','',bar);
+ const pb=btn('⏸',()=>{if(audio.paused){audio.play();pb.textContent='⏸'}else{audio.pause();pb.textContent='▶'}},'',bar);
+ btn('⏹',stop,'light',bar);
+ audio.onended=()=>play(list,spans,i+1,p);
+ audio.onerror=()=>{audio.onerror=null;toast('صوت الدوسري مش متاح، هنشغل العفاسي');audio.src=`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${a.number}.mp3`;audio.play()};
+ audio.src=`https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/${pad(a.surah.number)}${pad(a.numberInSurah)}.mp3`;
+ audio.play().catch(()=>{pb.textContent='▶'});
+}
+const oldPage=V.page;
+V.page=async p=>{const go_=auto;auto=false;await oldPage(p);
+ p=get('lastPage',1);const spans=[...$('app').querySelectorAll('.text span')];if(!spans.length)return;
+ const list=(await load(Q+`page/${p}/quran-uthmani`,'p'+p)).ayahs;
+ spans.forEach((s,i)=>s.onclick=()=>play(list,spans,i,p));
+ btn('▶ تشغيل الصفحة',()=>play(list,spans,0,p),'gold item');
+ if(go_)play(list,spans,0,p);
+};
+
+/* الأذكار: الصباح لوحده والمساء لوحده */
+const K={q:'2:255',note:'آية الكرسي',n:1},S=[{q:'112',n:3},{q:'113',n:3},{q:'114',n:3}];
+const sayed='اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء بذنبي فاغفر لي، فإنه لا يغفر الذنوب إلا أنت';
+const both=[{t:sayed,n:1,note:'سيد الاستغفار'},{t:'رضيت بالله ربًا، وبالإسلام دينًا، وبمحمد صلى الله عليه وسلم نبيًا',n:3},{t:'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم',n:3},{t:'حسبي الله لا إله إلا هو، عليه توكلت وهو رب العرش العظيم',n:7},{t:'يا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله ولا تكلني إلى نفسي طرفة عين',n:1},{t:'سبحان الله وبحمده',n:100}];
+const AM=[K,...S,{t:'أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',n:1},{t:'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور',n:1},...both];
+const PM=[K,...S,{t:'أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',n:1},{t:'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير',n:1},{t:'أعوذ بكلمات الله التامات من شر ما خلق',n:3},...both];
+function steps(title,list){
+ el('h2',title);const box=el('div','');let i=0;
+ const show=async()=>{box.textContent='';const z=list[i],total=z.n;let done=0;
+  const p=el('progress','','',box);p.max=list.length;p.value=i+1;el('div',AR(i+1)+' / '+AR(list.length),'',box);
+  const c=el('div','','card',box),text=el('p',z.t||'جاري التحميل...','zt',c);if(z.note)el('p',z.note,'',c);
+  const ring=btn('',()=>{if(done<total){done++;navigator.vibrate?.(30);paint();if(done===total&&i<list.length-1)setTimeout(()=>{if(box.isConnected&&list[i]===z){i++;show()}},500)}},'circle',box);
+  const num=el('span','','',ring);
+  const paint=()=>{num.textContent=AR(total-done);ring.style.background=`conic-gradient(var(--green) ${done/total*100}%,var(--border) 0)`};paint();
+  el('p','التكرار: '+AR(total),'',box);
+  if(i>0)btn('السابق',()=>{i--;show()},'light',box);
+  btn(i<list.length-1?'التالي':'تم ✓',()=>{if(i<list.length-1){i++;show()}else go('adhkar')},'item',box);
+  btn('مشاركة',async()=>{try{await navigator.share({text:text.textContent})}catch{}},'light',box);
+  if(z.q)try{const ref=z.q.includes(':');const d=await load(Q+(ref?'ayah/':'surah/')+z.q+'/quran-uthmani','z'+z.q);text.textContent=ref?d.text:d.ayahs.map(a=>a.text+' ﴿'+AR(a.numberInSurah)+'﴾').join(' ')}catch{text.textContent='تعذر تحميل الآيات'}
+ };show();
+}
+V.steps=x=>steps(x.title,x.list);
+async function open(title,word){
+ try{const all=await load(HISN,'hisn'),f=all.filter(c=>plain(c.category).includes(plain(word))).flatMap(c=>c.array);
+  if(!f.length)return go('allzikr');go('steps',{title,list:f.map(z=>({t:z.text,n:+z.count||1}))})}
+ catch{toast('تعذر التحميل')}
+}
+V.allzikr=V.adhkar;
+V.adhkar=()=>{const g=el('div','','tiles');
+ const tile=(t,icon,color,fn,wide)=>{const b=btn('',fn,'tile'+(wide?' wide':''),g);b.style.background=color;el('span',t,'',b);el('i',icon,'',b)};
+ tile('أذكار الصباح','☀️','linear-gradient(#2e8b9e,#1d5563)',()=>go('steps',{title:'أذكار الصباح',list:AM}),1);
+ tile('أذكار المساء','🌙','linear-gradient(#54487a,#2d2547)',()=>go('steps',{title:'أذكار المساء',list:PM}),1);
+ [['أذكار النوم','💤','النوم','#8a4a6b'],['الاستيقاظ','🌅','الاستيقاظ','#347b8c'],['بعد الصلاة','🤲','بعد السلام','#1F5A45'],['المسجد','🕌','المسجد','#a8622d'],['السفر','✈️','السفر','#7a5a8c'],['الطعام','🍽️','الطعام','#8c7a2d']].forEach(([t,i,w,c])=>tile(t,i,c,()=>open(t,w)));
+ tile('كل أبواب حصن المسلم والأدعية','📖','#1F5A45',()=>go('allzikr'),1);
+};
+
+/* حديث اليوم مع زر التغيير */
+hadithCard=async()=>{const c=card('🕌 حديث اليوم'),p=el('p','جاري التحميل...','',c),s=el('small','','',c);
+ try{const list=(await load(HAD+'nawawi.json','nawawi')).hadiths.filter(h=>h.text),day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+  const show=()=>{const o=get('hoff',{}),h=list[(day+(o.day===day?o.n:0))%list.length];p.textContent=h.text;s.textContent='الأربعون النووية، رقم '+h.hadithnumber};
+  show();btn('🔄 تغيير',()=>{const o=get('hoff',{});set('hoff',{day,n:(o.day===day?o.n:0)+1});show()},'light',c);
+ }catch{p.textContent='الحديث محتاج إنترنت أول مرة.'}
+};
+
+/* الإضافة على الشاشة الرئيسية */
+let prompt_=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e});
+if(!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone&&!get('installSeen',false))setTimeout(()=>{
+ const m=el('div','','modal',document.body),c=el('div','','card',m);el('h3','📲 ضيف «أثر» على شاشتك الرئيسية','',c);
+ el('p','على الآيفون: من Safari اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».','',c);
+ btn('الاستمرار',()=>{set('installSeen',true);m.remove();prompt_?.prompt()},'item',c);
+},2500);
+
+go('home');
+})();
+</script>
+<script>
+/* أثر: القراء والتصفير والأذكار الكاملة */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+.zt{animation:zin .6s ease both;white-space:pre-line}
+.circle{animation:zpulse 2s ease-in-out infinite;transition:transform .15s}
+.tiles .tile{animation:zin .5s ease both}
+.tile:nth-child(2){animation-delay:.1s}.tile:nth-child(n+3){animation-delay:.2s}
+.tile i{animation:zfloat 3s ease-in-out infinite}
+@keyframes zin{from{opacity:0;transform:translateX(-40px)}}
+@keyframes zpulse{50%{box-shadow:0 0 22px #C8A24A99}}
+@keyframes zfloat{50%{transform:translateY(-8px)}}
+</style>`);
+
+/* اختيار الشيخ */
+const R={'Yasser_Ad-Dussary_128kbps':'ياسر الدوسري','Alafasy_128kbps':'مشاري العفاسي','Abdul_Basit_Murattal_192kbps':'عبد الباسط','Husary_128kbps':'الحصري','Minshawy_Murattal_128kbps':'المنشاوي','MaherAlMuaiqly128kbps':'ماهر المعيقلي','Abdurrahmaan_As-Sudais_192kbps':'السديس','Saood_ash-Shuraym_128kbps':'الشريم'};
+const reciter=()=>get('reciter','Yasser_Ad-Dussary_128kbps');
+const native=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');
+Object.defineProperty(audio,'src',{get(){return native.get.call(audio)},set(v){
+ native.set.call(audio,v.replace('Yasser_Ad-Dussary_128kbps',reciter()));
+ const n=document.querySelector('.player b');if(n&&v.includes('everyayah'))n.textContent='  '+R[reciter()]}});
+const oldToast=toast;toast=t=>oldToast(t.replace('صوت الدوسري','صوت القارئ'));
+const oldPage=V.page;
+V.page=async p=>{const s=el('select');Object.entries(R).forEach(([k,n])=>s.add(new Option('🎙️ '+n,k)));
+ s.value=reciter();s.onchange=()=>{set('reciter',s.value);toast('اضغط على آية لتسمع '+R[s.value])};
+ await oldPage(p)};
+
+/* تصفير الصلاة على النبي في الرئيسية */
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const c=[...$('app').querySelectorAll('.card')].find(x=>x.querySelector('h3')?.textContent.startsWith('صلّ على'));
+ if(c)btn('🔄 تصفير وبدء من جديد',()=>{if(confirm('تبدأ العد من الأول؟')){set('salawat',0);c.querySelector('.counter').firstChild.textContent=0}},'light item',c);
+};
+
+/* أذكار الصباح والمساء الكاملة */
+const URL_='https://raw.githubusercontent.com/nawafalqari/azkar-api/56df51279ab6eb86dc2f6202c7de26c8948331c1/azkar.json';
+const oldSteps=V.steps;let turn=0;
+V.steps=async x=>{
+ if(!['أذكار الصباح','أذكار المساء'].includes(x.title))return oldSteps(x);
+ const my=++turn,wait=el('p','جاري التحميل...');let list=x.list;
+ try{const d=await load(URL_,'azkar');
+  list=d[x.title].flat().filter(z=>z.content&&z.content!=='stop').map(z=>({
+   t:z.content.replace(/\\n|['"]/g,'').replace(/,\s*$/,'').trim(),n:parseInt(z.count)||1,note:z.description||''}));
+ }catch{toast('القائمة الكاملة محتاجة إنترنت أول مرة')}
+ if(my!==turn||!wait.isConnected)return;
+ wait.remove();oldSteps({title:x.title,list});
+};
+go('home');
+})();
+</script>
 </body>
 </html>
