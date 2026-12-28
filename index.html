@@ -1695,5 +1695,224 @@ $('app').addEventListener('click',e=>{if(/التالي|السابق/.test(e.targ
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: دروس موحدة + أذكار مقسمة + صوت بشري */
+(()=>{
+const SB='https://fpbpmezfmgdimgtbyidk.supabase.co';
+const KEY='sb_publishable_VZgoDwgg1rfWSnESIWkTZA_DwigIufA';
+let token=sessionStorage.getItem('athar_token')||'',turn=0;
+
+const api=async(path,o={})=>{
+ const r=await fetch(SB+path,{...o,headers:{apikey:KEY,Authorization:'Bearer '+(o.method?token||KEY:KEY),...o.headers}});
+ if(r.status===401){token='';sessionStorage.removeItem('athar_token')}
+ if(!r.ok)throw 0;return r;
+};
+const json={'Content-Type':'application/json',Prefer:'return=representation'};
+const yt=u=>u?.match(/(?:youtu\.be\/|v=|shorts\/|live\/|embed\/)([\w-]{11})/)?.[1];
+const link=id=>'https://youtu.be/'+id;
+
+const db=async(mode,fn)=>{
+ const d=await new Promise((ok,no)=>{const r=indexedDB.open('athar',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=no});
+ return new Promise((ok,no)=>{const t=d.transaction('m',mode),q=fn(t.objectStore('m'));t.oncomplete=()=>ok(q.result);t.onerror=no});
+};
+
+async function upload(file){
+ const name=Date.now()+'.'+(file.name?.split('.').pop()||'mp4');
+ await api('/storage/v1/object/lessons/'+name,{method:'POST',headers:{'Content-Type':file.type||'video/mp4'},body:file});
+ return SB+'/storage/v1/object/public/lessons/'+name;
+}
+const insert=o=>api('/rest/v1/lessons',{method:'POST',headers:json,body:JSON.stringify(o)});
+const dropFile=u=>u.includes('/public/lessons/')&&api('/storage/v1/object/lessons/'+u.split('/').pop(),{method:'DELETE'}).catch(()=>{});
+async function change(x,o){
+ const r=await api('/rest/v1/lessons?id=eq.'+x.id,{method:o?'PATCH':'DELETE',headers:json,body:o&&JSON.stringify(o)});
+ if(!(await r.json()).length)throw 0;
+}
+async function run(b,job){
+ const label=b.textContent;b.disabled=true;b.textContent='⏳ استنى...';
+ try{await job();toast('تم ✓');go('lessons')}
+ catch{b.disabled=false;b.textContent=label;toast('فشلت العملية، اتأكد من النت والدخول وحجم الملف')}
+}
+const input=(c,ph,type='text',value='')=>{const i=el('input','','',c);i.type=type;if(type!=='file'){i.placeholder=ph;i.value=value}else i.accept='video/*,image/*';return i};
+
+function actions(c,x){
+ const row=el('div','','row',c),text=[x.title,x.descr].filter(Boolean).join('\n');
+ btn('📤 مشاركة',async()=>{
+  const data=x.file?{files:[new File([x.file],x.type.startsWith('image')?'athar.jpg':'athar.mp4',{type:x.type})],text}:{text,url:x.url};
+  try{await navigator.share(data)}
+  catch(e){if(e.name!=='AbortError'){navigator.clipboard?.writeText(x.url||text);toast('تم النسخ')}}
+ },'gold',row);
+ if(x.type!=='youtube')btn('⬇️ حفظ',()=>{
+  const a=document.createElement('a'),name=x.type.startsWith('image')?'athar.jpg':'athar.mp4';
+  a.href=x.file?x.src:x.url+'?download='+name;a.download=name;
+  document.body.append(a);a.click();a.remove();toast('بدأ التحميل')
+ },'light',row);
+ if(x.local)return;
+ const id=x.url.split('/').pop();
+ [['heart','❤️'],['like','👍']].forEach(([k,icon])=>{
+  const key='r_'+k+id;let n=x.counts?.[k]||0;
+  const b=btn('',()=>{const on=!get(key,false);set(key,on);n=Math.max(0,n+(on?1:-1));paint();
+   api('/rest/v1/rpc/react',{method:'POST',headers:json,body:JSON.stringify({u:id,k,d:on?1:-1})}).catch(()=>{})},'',row);
+  const paint=()=>{b.textContent=icon+' '+(n||'');b.className=get(key,false)?'gold':'light'};paint();
+ });
+}
+
+function card_(box,x){
+ const c=el('div','','card',box);el('h3',x.title,'',c);if(x.descr)el('p',x.descr,'',c);
+ if(x.type==='youtube'){
+  const f=el('iframe','','',c);f.src='https://www.youtube-nocookie.com/embed/'+yt(x.url);f.loading='lazy';f.allowFullscreen=true;
+ }else{
+  const m=el(x.type.startsWith('image')?'img':'video','','',c);x.src=x.file?URL.createObjectURL(x.file):x.url;
+  m.src=x.src;m.controls=true;m.playsInline=true;m.style.cssText='width:100%;border-radius:14px';
+ }
+ actions(c,x);
+ if(!unlocked)return;
+ if(x.local){
+  if(token&&x.key!==undefined)btn('☁️ انشره للكل',function(){run(this,async()=>{
+   await insert({title:x.title,descr:x.descr,type:x.type,url:await upload(x.file)});
+   await db('readwrite',s=>s.delete(x.key))})},'item',c);
+  if(x.key!==undefined)btn('🗑️ حذف',()=>{if(confirm('تحذفه؟'))db('readwrite',s=>s.delete(x.key)).then(()=>go('lessons'))},'light',c);
+  return;
+ }
+ if(!token)return;
+ const form=el('div','','',c);form.hidden=true;
+ btn('✏️ تعديل أو تغيير',()=>form.hidden=!form.hidden,'light',c);
+ const t=input(form,'العنوان','text',x.title),d=input(form,'الوصف','text',x.descr||'');
+ const u=input(form,'رابط يوتيوب جديد (لو عايز تغير الفيديو)');
+ el('small','أو اختار ملف جديد من الجهاز:','',form);const f=input(form,'','file');
+ btn('حفظ التعديل',function(){
+  if(!t.value.trim())return toast('اكتب العنوان');
+  if(u.value&&!yt(u.value))return toast('رابط يوتيوب مش صحيح');
+  run(this,async()=>{
+   const o={title:t.value.trim(),descr:d.value.trim()},file=f.files[0];
+   if(file){o.url=await upload(file);o.type=file.type}
+   else if(u.value){o.url=link(yt(u.value));o.type='youtube'}
+   await change(x,o);if(o.url)dropFile(x.url);
+  })},'item',form);
+ btn('🗑️ حذف',function(){if(confirm('تحذف الفيديو؟'))run(this,async()=>{await change(x);dropFile(x.url)})},'light',c);
+}
+
+V.lessons=async()=>{
+ const my=++turn,box=el('div','');el('h2','🎓 دروس وعبر','',box);
+ if(unlocked&&!token){
+  const c=el('div','','card',box);el('p','سجل دخول عشان تضيف وتعدل','',c);
+  const m=input(c,'إيميل المدير','email'),p=input(c,'الباسورد','password');
+  btn('دخول',async()=>{try{
+   const r=await api('/auth/v1/token?grant_type=password',{method:'POST',headers:json,body:JSON.stringify({email:m.value,password:p.value})});
+   token=(await r.json()).access_token;sessionStorage.setItem('athar_token',token);go('lessons')
+  }catch{toast('البيانات غير صحيحة')}},'item',c);
+ }
+ if(unlocked&&token){
+  const c=el('div','','card',box);el('h3','➕ إضافة فيديو','',c);
+  const t=input(c,'العنوان واسم الشيخ'),d=input(c,'الوصف'),u=input(c,'رابط يوتيوب');
+  el('small','أو ارفع من الجهاز:','',c);const f=input(c,'','file');
+  btn('حفظ',function(){
+   const file=f.files[0],id=yt(u.value);
+   if(!t.value.trim()||(!file&&!id))return toast('اكتب العنوان وحط رابط أو ملف');
+   run(this,async()=>insert({title:t.value.trim(),descr:d.value.trim(),
+    type:file?file.type:'youtube',url:file?await upload(file):link(id)}))},'item',c);
+ }
+ const wait=el('p','جاري التحميل...','',box);
+ let rows=[],online=true;const counts={};
+ try{rows=await (await api('/rest/v1/lessons?order=at.desc')).json()}catch{online=false}
+ try{(await (await api('/rest/v1/reactions')).json()).forEach(r=>(counts[r.url]??={})[r.kind]=r.n)}catch{}
+
+ /* روابط يوتيوب القديمة المحفوظة على جهازك */
+ let old=get('lessons',[]);
+ if(token&&online&&old.length){
+  try{for(const o of [...old].reverse())if(!rows.some(r=>r.url===link(o.id)))await insert({title:o.n,descr:o.d||'',type:'youtube',url:link(o.id)});
+   set('lessons',[]);old=[];rows=await (await api('/rest/v1/lessons?order=at.desc')).json();
+  }catch{toast('بعض روابط يوتيوب القديمة ماترفعتش')}
+ }
+ let files=[];
+ try{const v=await db('readonly',s=>s.getAll()),k=await db('readonly',s=>s.getAllKeys());
+  files=v.map((x,i)=>({...x,key:k[i],local:true})).filter(x=>!x.moved).reverse()}catch{}
+ if(my!==turn||!box.isConnected)return;
+ wait.remove();
+ if(!online)el('p','تعذر تحميل الدروس، تأكد من النت.','',box);
+ const mine=old.map(o=>({title:o.n,descr:o.d,type:'youtube',url:link(o.id),local:true}));
+ const all=[...mine,...files,...rows.map(r=>({...r,counts:counts[r.url.split('/').pop()]}))];
+ if(!all.length&&online)el('p','لسه مفيش دروس.','',box);
+ all.forEach(x=>card_(box,x));
+};
+
+/* ===== الأذكار: كل ذكر في صفحة لوحده ===== */
+const norm=s=>plain(s).replace(/ی/g,'ي').replace(/ـ/g,'');
+function split(z){
+ const s=norm(z.t);
+ if(!(s.includes('سبحان الله')&&s.includes('الحمد لله')&&s.includes('الله اكبر')&&(s.includes('ثلاثا وثلاثين')||z.n===33)))return [z];
+ const out=[{t:'سُبْحَانَ اللَّهِ',n:33},{t:'الْحَمْدُ لِلَّهِ',n:33},{t:'اللَّهُ أَكْبَرُ',n:s.includes('اربعا وثلاثين')?34:33}];
+ if(s.includes('لا اله الا الله وحده'))out.push({t:'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',n:1});
+ return out;
+}
+const counts=new Map();
+const oldSteps=V.steps;
+V.steps=x=>{const list=x.list.flatMap(split);list.forEach(z=>counts.set(z.t,z.n));return oldSteps({title:x.title,list})};
+V.zikr=x=>{
+ if(!x.array.length)return void el('p','لسه مفيش أذكار هنا.');
+ V.steps({title:x.category,list:x.array.map(z=>({t:z.text,n:+z.count||1}))});
+};
+
+/* ===== صوت بشري مسجل ===== */
+const BASES=['https://cdn.jsdelivr.net/gh/rn0x/Adhkar-json@main','https://raw.githubusercontent.com/rn0x/Adhkar-json/main'];
+const player=new Audio();let active=null;
+const stop=()=>{player.pause();player.onended=player.onerror=null;if(active)active.textContent='🎧 استمع';active=null};
+const strip=s=>norm(s).replace(/\[[^\]]*\]/g,'').replace(/\([^()]*(مرات|مرة|مره)[^()]*\)/g,'').replace(/[^ء-ي]/g,'');
+const QURAN=[[/كرسيه/,2,[255]],[/قل هو الله احد/,112,[1,2,3,4]],[/برب الفلق/,113,[1,2,3,4,5]],[/برب الناس/,114,[1,2,3,4,5,6]]];
+const pad=n=>String(n).padStart(3,'0');
+
+async function sources(text){
+ const q=[];
+ QURAN.forEach(([re,s,ayat])=>{if(re.test(norm(text)))ayat.forEach(a=>q.push([`https://everyayah.com/data/Minshawy_Murattal_128kbps/${pad(s)}${pad(a)}.mp3`]))});
+ if(q.length)return q;
+ const a=strip(text);let best=null,score=0;
+ (await load(HISN,'hisn')).flatMap(c=>c.array).forEach(z=>{
+  const b=strip(z.text);let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const r=a.length/b.length;
+  if(i>=a.length*.6&&r>.6&&r<1.6&&i>score){score=i;best=z}
+ });
+ return best?[BASES.map(u=>u+best.audio)]:[];
+}
+async function listen(text,b){
+ if(active===b)return stop();
+ stop();active=b;b.textContent='⏹ إيقاف';
+ let list=[];try{list=await sources(text)}catch{}
+ if(active!==b)return;
+ if(!list.length){stop();return toast('مفيش تسجيل للذكر ده')}
+ let i=0,j=0;
+ const playOne=()=>{player.src=list[i][j];player.play().catch(e=>{if(e.name==='NotAllowedError'){stop();toast('دوس استمع تاني')}})};
+ player.onended=()=>{j=0;if(++i<list.length)playOne();else stop()};
+ player.onerror=()=>{if(++j<list[i].length)playOne();else{stop();toast('الصوت محتاج نت')}};
+ playOne();
+}
+function decorate(){
+ if(active&&!active.isConnected){active=null;stop()}
+ if(!['steps','zikr'].includes(get('view',null)?.v))return;
+ $('app').querySelectorAll('p.zt').forEach(p=>{
+  if(p.dataset.human||p.textContent.startsWith('جاري'))return;
+  p.dataset.human='1';
+  if(p.nextElementSibling?.textContent.includes('استمع'))p.nextElementSibling.remove();
+  const row=document.createElement('div');row.className='row';p.after(row);
+  const b=btn('🎧 استمع',()=>listen(p.textContent,b),'light',row);
+  const saved=()=>get('favz',[]).some(f=>f.text===p.textContent);
+  const fav=btn(saved()?'★ محفوظ':'☆ حفظ',()=>{const l=get('favz',[]);
+   set('favz',saved()?l.filter(f=>f.text!==p.textContent):[...l,{text:p.textContent,count:counts.get(p.textContent)||1}]);
+   fav.textContent=saved()?'★ محفوظ':'☆ حفظ'},'light',row);
+ });
+}
+new MutationObserver(decorate).observe($('app'),{childList:true,subtree:true,characterData:true});
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+
+/* الصلاة على النبي بصوت مسجل */
+if(window.speechSynthesis){
+ const tts=speechSynthesis.speak.bind(speechSynthesis);
+ speechSynthesis.speak=u=>{const s=norm(u.text);
+  if(s.length<60&&s.includes('صل')&&s.includes('محمد')){player.onended=player.onerror=null;player.src=BASES[0]+'/audio/98.mp3';player.play().catch(()=>tts(u))}
+  else tts(u)};
+}
+
+const v=get('view',null);
+if(v&&['lessons','steps','zikr'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
