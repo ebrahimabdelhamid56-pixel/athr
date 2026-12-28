@@ -1643,5 +1643,57 @@ V.lessons=async()=>{await oldLessons();
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: دعاء الصدقة وصوت الأذكار */
+(()=>{
+const oldMore=V.more;
+V.more=()=>{oldMore();
+ const c=[...$('app').querySelectorAll('.card')].find(x=>x.querySelector('h3')?.textContent.includes('صدقة جارية'));
+ if(!c)return;
+ c.querySelector('p').textContent='الدالُّ على الخير كفاعله 🌿 شارك الموقع واكسب الأجر والثواب.';
+ const b=[...c.querySelectorAll('button')].find(x=>x.textContent.includes('شارك'));
+ if(b)b.textContent='📤 شارك واكسب الأجر';
+};
+
+const player=new Audio();let active=null;
+const QURAN=[[/كرسيه/,2,255,255],[/قل هو الله احد/,112,1,4],[/برب الفلق/,113,1,5],[/برب الناس/,114,1,6]];
+const pad=n=>String(n).padStart(3,'0');
+function stop(){player.pause();player.onended=null;window.speechSynthesis?.cancel();
+ if(active){active.textContent=active.dataset.label;active=null}}
+
+function listen(text,b,loop){
+ if(active===b)return stop();
+ stop();active=b;b.textContent='⏹ إيقاف';
+ const t=plain(text),files=[];
+ QURAN.forEach(([re,s,a,z])=>{if(re.test(t))for(let i=a;i<=z;i++)files.push(`https://everyayah.com/data/Minshawy_Murattal_128kbps/${pad(s)}${pad(i)}.mp3`)});
+ const again=()=>{if(active!==b)return;loop?setTimeout(()=>active===b&&start(),3000):stop()};
+ function start(){
+  if(files.length){let i=0;
+   const next=()=>{if(i>=files.length)return again();player.src=files[i++];player.play().catch(()=>{toast('الصوت محتاج نت');stop()})};
+   player.onended=next;next();
+  }else{
+   const u=new SpeechSynthesisUtterance(text.replace(/[﴿﴾()\[\]0-9٠-٩]/g,' '));
+   u.lang='ar-SA';u.rate=.8;u.onend=again;speechSynthesis.speak(u);
+  }
+ }
+ start();
+}
+
+function add(){
+ const v=get('view',null)?.v;if(v!=='steps'&&v!=='zikr')return;
+ $('app').querySelectorAll('p.zt,p.ayah').forEach(p=>{
+  if(p.dataset.voice||p.textContent.startsWith('جاري'))return;
+  p.dataset.voice='1';
+  const row=document.createElement('div');row.className='row';p.after(row);
+  [['🔊 استمع',false],['🔁 ردّد ورايا',true]].forEach(([label,loop])=>{
+   const b=btn(label,()=>listen(p.textContent,b,loop),'light',row);b.dataset.label=label});
+ });
+}
+new MutationObserver(add).observe($('app'),{childList:true,subtree:true,characterData:true});
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+$('app').addEventListener('click',e=>{if(/التالي|السابق/.test(e.target.textContent))stop()},true);
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
