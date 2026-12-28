@@ -2555,5 +2555,129 @@ const v=get('view',null);
 if(v&&['riyad','more','home'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: شرح صوتي + تنزيل كل الكتب بدون نت */
+(()=>{
+/* ===== شرح صوتي جوه نافذة الشرح ===== */
+async function voice(card){
+ const x=audio.src.match(/(\d{3})(\d{3})\.mp3/);
+ let sura=x&&+x[1];
+ const box=el('div','','',card);el('b','🎧 الشرح بالصوت: خلاصة تفسير الطبري','',box);
+ const wait=el('p','جاري التحميل...','',box);
+ try{
+  if(!sura){const n=audio.src.match(/(\d+)\.mp3/)[1];sura=(await load(Q+`ayah/${n}/ar.muyassar`)).surah.number}
+  const d=await (await fetch(`https://www.mp3quran.net/api/v3/tafsir?tafsir=1&sura=${sura}&language=ar`)).json();
+  const found=new Map();
+  (function walk(o){if(!o||typeof o!=='object')return;
+   if(o.url?.endsWith?.('.mp3')&&+o.sura_id===sura)found.set(o.url,o.name);
+   Object.values(o).forEach(walk)})(d);
+  if(!found.size)return void(wait.textContent='مفيش شرح صوتي للسورة دي.');
+  wait.textContent='اختار المقطع اللي فيه رقم الآية:';
+  found.forEach((name,url)=>{el('p',name,'',box);
+   const a=el('audio','','',box);a.controls=true;a.preload='none';a.src=url;a.style.width='100%';
+   a.onplay=()=>{audio.pause();box.querySelectorAll('audio').forEach(o=>o!==a&&o.pause())}});
+ }catch{wait.textContent='الشرح الصوتي محتاج إنترنت.'}
+}
+new MutationObserver(changes=>changes.forEach(c=>{
+ c.addedNodes.forEach(m=>{if(!m.classList?.contains('modal'))return;
+  const card=m.querySelector('.card');
+  setTimeout(()=>{if(m.isConnected&&card.textContent.match(/التفسير الميسر|الشرح محتاج/))voice(card)},1500);
+ });
+ c.removedNodes.forEach(m=>m.querySelectorAll?.('audio').forEach(a=>a.pause()));
+})).observe(document.body,{childList:true});
+
+/* ===== كتب الحديث تفتح من الكاش ===== */
+const oldBook=V.book;
+V.book=async k=>{
+ try{cache[k]??=(await load(HAD+k+'.json')).hadiths.filter(h=>h.text)}catch{}
+ const v=get('view',null);
+ if(v?.v==='book'&&v.a===k)await oldBook(k);
+};
+
+/* ===== تنزيل / تحديث كل حاجة ===== */
+const RIYAD='https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_book/other_books/riyad_assalihin.json';
+let busy=false,msg='';
+const say=t=>{msg=t;const n=$('all-off');if(n)n.textContent=t};
+
+async function everything(base){
+ if(busy)return;busy=true;
+ navigator.storage?.persist?.();
+ say('بننزّل المصحف والشرح والأذكار...');
+ try{await base?.()}catch{}
+ const list=[RIYAD,...Object.keys(BOOKS).map(k=>HAD+k+'.json')];
+ for(let s=1;s<=114;s++)list.push(Q+`surah/${s}/quran-uthmani`,Q+`surah/${s}/ar.muyassar`);
+ let done=0,fail=0;
+ for(const u of list){
+  try{
+   const c=await caches.open('athar-data');
+   if(!await c.match(u,{ignoreVary:true}))await load(u);
+   if(!await c.match(u,{ignoreVary:true}))fail++;
+  }catch{fail++}
+  say(`بننزّل الكتب... ${Math.round(++done/list.length*100)}%`);
+ }
+ say(fail?`فيه ${fail} ملف ماتنزلش، دوس تاني`:'✅ الكتب والمصحف والشرح جاهزين بدون نت');
+ busy=false;
+}
+
+const oldMore=V.more;
+V.more=a=>{oldMore(a);
+ const c=[...$('app').querySelectorAll('.card')].find(x=>x.querySelector('h3')?.textContent.includes('بدون إنترنت'));
+ if(!c)return;
+ const orig=[...c.querySelectorAll('button')].find(b=>b.textContent.includes('تنزيل'));
+ if(!orig)return;
+ const base=orig.onclick;
+ const line=el('p',msg,'',c);line.id='all-off';
+ orig.onclick=()=>everything(base);
+ orig.textContent='📥 تنزيل / تحديث كل حاجة';
+};
+const v=get('view',null);
+if(v&&['more','book'].includes(v.v))go(v.v,v.a);
+})();
+</script>
+<script>
+/* أثر: رياض الصالحين بالأبواب */
+(()=>{
+const ROOT='رياض الصالحين';
+const api=t=>'https://ar.wikisource.org/w/api.php?action=parse&format=json&origin=*&redirects=1&prop=text&page='+encodeURIComponent(t);
+
+V.babs=async title=>{
+ title=title||ROOT;
+ el('h2','📗 '+(title.split('/').pop()));
+ const box=el('div','جاري التحميل...');
+ try{
+  const d=await load(api(title));
+  if(!box.isConnected)return;
+  const doc=new DOMParser().parseFromString(d.parse.text['*'],'text/html');
+  box.textContent='';
+
+  if(title===ROOT||title.startsWith(ROOT+'/كتاب')){
+   const seen=new Set();
+   doc.querySelectorAll('a[title^="'+ROOT+'/"]').forEach(a=>{
+    const t=a.title,name=a.textContent.trim();
+    if(a.classList.contains('new')||t===title||seen.has(t)||!name)return;
+    if(title!==ROOT&&t.startsWith(ROOT+'/كتاب'))return;
+    seen.add(t);
+    btn(name,()=>go('babs',t),'light item',box);
+   });
+   if(!seen.size)el('p','الفهرس ده مش متاح في المصدر.','',box);
+   return;
+  }
+
+  doc.querySelectorAll('table,style,sup,.noprint,.mw-editsection').forEach(x=>x.remove());
+  doc.querySelectorAll('p,li,dd,h2,h3').forEach(x=>{
+   const text=x.textContent.trim();if(!text)return;
+   const p=el('p',text,'card',box);p.style.lineHeight='2.2';
+  });
+  if(!box.children.length)el('p','الباب ده مش متاح في المصدر.','',box);
+ }catch{box.textContent='الصفحة محتاجة نت أول مرة، أو مش موجودة في المصدر.'}
+};
+
+const oldRiyad=V.riyad;
+V.riyad=a=>{btn('🗂️ رياض الصالحين بالأبواب',()=>go('babs'),'gold item');oldRiyad(a)};
+
+const v=get('view',null);
+if(v&&['babs','riyad'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
