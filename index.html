@@ -1191,5 +1191,29 @@ V.lessons=async()=>{await oldLessons();
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: زرار تحديث التطبيق */
+(()=>{
+async function update(b){
+ if(!navigator.onLine)return toast('لازم تكون فاتح النت');
+ b.disabled=true;b.textContent='جاري التحديث...';
+ try{
+  const r=await fetch('index.html?v='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-'}});
+  const html=await r.text();
+  if(!r.ok||!html.includes('</html>'))throw 0;
+  for(const name of (await caches.keys()).filter(n=>n.startsWith('athar-v'))){
+   const c=await caches.open(name);
+   for(const u of ['./','index.html',location.pathname])
+    await c.put(u,new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+  }
+  (await navigator.serviceWorker?.getRegistration())?.update();
+  location.reload();
+ }catch{b.disabled=false;b.textContent='🔄 تحديث التطبيق';toast('التحديث فشل، جرّب تاني')}
+}
+const oldHome=V.home;
+V.home=()=>{oldHome();const b=btn('🔄 تحديث التطبيق',()=>update(b),'gold item')};
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
