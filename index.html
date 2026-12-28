@@ -2287,5 +2287,88 @@ if(target){
 if(get('view',null)?.v==='more')go('more');
 })();
 </script>
+<script>
+/* أثر: تلاوة بدون إنترنت */
+(()=>{
+const R={'Yasser_Ad-Dussary_128kbps':'ياسر الدوسري','Alafasy_128kbps':'مشاري العفاسي','Abdul_Basit_Murattal_192kbps':'عبد الباسط','Husary_128kbps':'الحصري','Minshawy_Murattal_128kbps':'المنشاوي','MaherAlMuaiqly128kbps':'ماهر المعيقلي','Abdurrahmaan_As-Sudais_192kbps':'السديس','Saood_ash-Shuraym_128kbps':'الشريم'};
+const NAME='athar-quran';
+const pad=n=>String(n).padStart(3,'0');
+const urls=(r,s)=>Array.from({length:s.numberOfAyahs},(_,i)=>`https://everyayah.com/data/${r}/${pad(s.number)}${pad(i+1)}.mp3`);
+const player=new Audio();let active=null,blob=null,run=0;
+
+function stop(){run++;player.pause();player.onended=null;if(active)active.textContent='▶ تشغيل';active=null}
+
+async function play(list,b){
+ if(active===b){
+  if(player.paused){player.play();b.textContent='⏸ وقف'}else{player.pause();b.textContent='▶ كمل'}
+  return;
+ }
+ stop();audio.pause();active=b;b.textContent='⏸ وقف';
+ const my=run,cache=await caches.open(NAME);
+ const next=async i=>{
+  if(my!==run)return;
+  if(i>=list.length)return stop();
+  const r=await cache.match(list[i]);
+  if(!r){stop();return toast('السورة محتاجة تتنزل تاني')}
+  const data=await r.blob();if(my!==run)return;
+  if(blob)URL.revokeObjectURL(blob);
+  player.src=blob=URL.createObjectURL(data);
+  player.onended=()=>next(i+1);
+  player.play().catch(()=>{b.textContent='▶ كمل'});
+ };
+ next(0);
+}
+
+async function download(list,b){
+ const cache=await caches.open(NAME);navigator.storage?.persist?.();
+ b.disabled=true;
+ try{
+  for(let i=0;i<list.length;i++){
+   b.textContent=`⏳ ${Math.round(i/list.length*100)}%`;
+   if(await cache.match(list[i]))continue;
+   const r=await fetch(list[i]);if(!r.ok)throw 0;
+   await cache.put(list[i],r);
+  }
+  b.disabled=false;return true;
+ }catch{b.disabled=false;b.textContent='🔄 كمل التنزيل';toast('التنزيل وقف، اتأكد من النت والمساحة');return false}
+}
+
+V.offq=async()=>{
+ el('h2','🎧 التلاوة بدون إنترنت');
+ if(!window.caches)return void el('p','المتصفح ده مش بيدعم الحفظ.');
+ const sel=el('select');Object.entries(R).forEach(([k,n])=>sel.add(new Option(n,k)));
+ sel.value=get('offReciter','Minshawy_Murattal_128kbps');
+ const q=el('input');q.placeholder='ابحث عن سورة...';
+ const box=el('div','جاري التحميل...');
+ let all;try{all=await load(Q+'surah','surahs')}catch{return void(box.textContent='افتح النت أول مرة.')}
+ const show=async()=>{
+  stop();const r=sel.value,cache=await caches.open(NAME);
+  const saved=new Set((await cache.keys()).map(x=>x.url));
+  if(!box.isConnected||r!==sel.value)return;
+  box.textContent='';
+  all.forEach(s=>{
+   const list=urls(r,s),c=el('div','','card',box),row=el('div','','row',c);el('b',s.number+'. '+s.name,'',row);
+   const add=()=>{
+    const p=btn('▶ تشغيل',()=>play(list,p),'gold',row);
+    const d=btn('🗑️',async()=>{if(!confirm('تمسح صوت السورة؟'))return;stop();for(const u of list)await cache.delete(u);show()},'light',row);
+   };
+   if(list.every(u=>saved.has(u)))add();
+   else{const b=btn('⬇️ تنزيل',async()=>{if(await download(list,b)){b.remove();add()}},'light',row)}
+  });
+  q.dispatchEvent(new Event('input'));
+ };
+ search(q,box);
+ sel.onchange=()=>{set('offReciter',sel.value);show()};
+ show();
+};
+
+const oldQuran=V.quran;
+V.quran=a=>{oldQuran(a);$('app').prepend(btn('🎧 تلاوة بدون إنترنت',()=>go('offq'),'gold item'))};
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+
+const v=get('view',null);
+if(v&&['quran','offq'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
