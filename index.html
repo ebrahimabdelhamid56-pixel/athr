@@ -1604,5 +1604,44 @@ document.createElement=(tag,o)=>{const e=make(tag,o);
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: إزالة التكرار والأذان وإصلاح الحفظ */
+(()=>{
+set('azanOn',false);
+const oldMore=V.more;
+V.more=()=>{oldMore();$('app').querySelectorAll('.card').forEach(c=>{
+ const t=c.querySelector('h3')?.textContent||'';
+ if(t.includes('الأذان')||t.includes('والتطبيق مقفول'))c.remove()})};
+
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ $('app').querySelectorAll('.card').forEach(c=>{
+  const m=c.querySelector('video,img'),rows=c.querySelectorAll(':scope > .row');
+  if(!m||!rows.length)return;
+  rows.forEach((r,i)=>{if(i)r.remove()});
+  [...c.querySelectorAll('button')].filter(b=>b.textContent.includes('تبديل')).forEach((b,i)=>{if(i)b.remove()});
+
+  let file=null,busy=false;
+  const b=document.createElement('button');b.className='light';b.textContent='⬇️ حفظ';
+  b.onclick=async()=>{
+   if(file)return navigator.share({files:[file]}).catch(()=>{});
+   if(busy)return;busy=true;b.textContent='⏳ 0%';
+   try{
+    const img=m.tagName==='IMG',r=await fetch(m.src.split('#')[0]);if(!r.ok)throw 0;
+    const total=+r.headers.get('content-length'),reader=r.body.getReader(),parts=[];let got=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;
+     parts.push(value);got+=value.length;
+     b.textContent='⏳ '+(total?Math.round(got/total*100)+'%':(got/1048576).toFixed(1)+' ميجا')}
+    file=new File(parts,img?'athar.jpg':'athar.mp4',{type:img?'image/jpeg':'video/mp4'});
+    b.textContent='✅ دوس للحفظ';
+   }catch{b.textContent='🔄 حاول تاني';toast('التحميل فشل')}
+   busy=false;
+  };
+  rows[0].firstElementChild.replaceWith(b);
+ });
+};
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
