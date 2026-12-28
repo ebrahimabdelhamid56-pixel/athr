@@ -1326,5 +1326,62 @@ V.lessons=async()=>{await oldLessons();
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: مشاركة سريعة بالنسبة */
+(()=>{
+const oldLessons=V.lessons;
+V.lessons=async()=>{
+ const IO=window.IntersectionObserver;
+ window.IntersectionObserver=class{observe(){}disconnect(){}};
+ try{await oldLessons()}finally{window.IntersectionObserver=IO}
+
+ [...$('app').querySelectorAll('.card')].filter(c=>c.querySelector('video,img')).forEach(c=>{
+  [...c.querySelectorAll('button')].filter(b=>/مشاركة|بيتجهز|حاول/.test(b.textContent)).forEach(b=>b.remove());
+  let file=null,busy=false;
+  const send=async()=>{
+   const text=[c.querySelector('h3')?.textContent,c.querySelector('p')?.textContent].filter(Boolean).join('\n');
+   try{await navigator.share({files:[file],text});b.textContent='📤 مشاركة'}
+   catch(e){if(e.name!=='AbortError')b.textContent='✅ جاهز، دوس تاني للإرسال'}
+  };
+  const b=btn('📤 مشاركة',async()=>{
+   if(file)return send();
+   if(busy)return;busy=true;b.textContent='⏳ 0%';
+   try{
+    const m=c.querySelector('video,img'),img=m.tagName==='IMG';
+    const r=await fetch(m.src.split('#')[0]);if(!r.ok)throw 0;
+    const total=+r.headers.get('content-length'),reader=r.body.getReader(),parts=[];let got=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;
+     parts.push(value);got+=value.length;
+     b.textContent='⏳ '+(total?Math.round(got/total*100)+'%':(got/1048576).toFixed(1)+' ميجا')}
+    file=new File(parts,img?'athar.jpg':'athar.mp4',{type:img?'image/jpeg':'video/mp4'});
+    await send();
+   }catch{b.textContent='🔄 حاول تاني';toast('التحميل فشل، اتأكد من النت')}
+   busy=false;
+  },'gold',c);
+ });
+};
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
+<script>
+/* أثر: تحديث تلقائي للفيديو المشطوب */
+(()=>{
+let tries=0,timer;
+const retry=()=>{
+ clearTimeout(timer);
+ timer=setTimeout(()=>{
+  const bad=[...document.querySelectorAll('#app video')].some(v=>v.error||v.networkState===3);
+  if(bad&&tries<3){tries++;go('lessons')}
+ },800);
+};
+document.addEventListener('error',e=>{if(e.target.tagName==='VIDEO')retry()},true);
+
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();retry()};
+
+/* كل ما تدوس على الشريط يبدأ العد من الأول */
+$('nav').addEventListener('click',()=>tries=0);
+})();
+</script>
 </body>
 </html>
