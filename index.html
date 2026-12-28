@@ -2466,5 +2466,94 @@ apply();
 if(get('view',null)?.v==='more')go('more');
 })();
 </script>
+<script>
+/* أثر: قسم الفتوى */
+(()=>{
+const open_=u=>window.open(u,'_blank','noopener');
+
+V.fatwa=()=>{
+ el('h2','⚖️ قسم الفتوى');
+ const n=card('تنبيه');
+ el('p','التطبيق لا يُفتي. اسأل أهل العلم، واذكر لهم تفاصيل حالتك كاملة.','',n);
+
+ const a=card('📞 اسأل شيخ مباشرة');
+ btn('دار الإفتاء المصرية: 107',()=>location.href='tel:107','gold item',a);
+ btn('الأزهر العالمي للفتوى: 19906',()=>location.href='tel:19906','gold item',a);
+ btn('✍️ ابعت سؤالك لدار الإفتاء',()=>open_('https://www.dar-alifta.org/ar/fatwarequest/'),'light item',a);
+ el('small','الأرقام دي من داخل مصر.','',a);
+
+ const s=card('🔎 ابحث في الفتاوى والأحاديث');
+ const q=el('input','','',s);q.placeholder='اكتب موضوع سؤالك، مثلًا: زكاة الذهب';
+ const need=go_=>()=>q.value.trim()?go_(q.value.trim()):toast('اكتب الموضوع الأول');
+ btn('فتاوى دار الإفتاء',need(t=>open_('https://www.google.com/search?q='+encodeURIComponent(t+' site:dar-alifta.org'))),'',s);
+ btn('الأحاديث ودرجتها',need(t=>open_('https://dorar.net/hadith/search?q='+encodeURIComponent(t))),'light',s);
+};
+const oldLinks=links;links=()=>{const c=oldLinks();btn('⚖️ الفتوى',()=>go('fatwa'),'light item',c);return c};
+
+const v=get('view',null);
+if(v&&['fatwa','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
+<script>
+/* أثر: رياض الصالحين */
+(()=>{
+const PATH='/db/by_book/other_books/riyad_assalihin.json';
+const URLS=['https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0'+PATH,'https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0'+PATH];
+let book=null;
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي');
+
+async function getBook(){
+ if(book)return book;
+ let d;try{d=await load(URLS[0])}catch{d=await load(URLS[1])}
+ const ch=x=>x??0;
+ const list=[...d.hadiths].sort((a,b)=>ch(a.chapterId)-ch(b.chapterId)||a.idInBook-b.idInBook)
+  .map((h,i)=>({n:i+1,c:ch(h.chapterId),t:h.arabic,k:norm(h.arabic)}));
+ return book={list,chapters:d.chapters.map(c=>({id:ch(c.id),name:c.arabic})).sort((a,b)=>a.id-b.id)};
+}
+
+function hadiths(box,items,page=0){
+ box.textContent='';
+ items.slice(page*20,page*20+20).forEach(h=>{
+  const c=el('div','','card',box);el('b','حديث '+h.n,'',c);
+  const p=el('p',h.t,'',c);p.style.lineHeight='2.2';
+  const row=el('div','','row',c);
+  btn('🔖 وقفت هنا',()=>{set('riyad',h.n);toast('تم حفظ مكانك')},'light',row);
+  btn('📤 مشاركة',async()=>{const text=h.t+'\n(رياض الصالحين)';
+   try{await navigator.share({text})}catch(e){if(e.name!=='AbortError'){navigator.clipboard?.writeText(text);toast('تم النسخ')}}},'light',row);
+ });
+ const row=el('div','','row',box);
+ const move=n=>{hadiths(box,items,n);box.scrollIntoView()};
+ if((page+1)*20<items.length)btn('التالي',()=>move(page+1),'',row);
+ el('small',`صفحة ${page+1} من ${Math.max(1,Math.ceil(items.length/20))}`,'',row);
+ if(page>0)btn('السابق',()=>move(page-1),'light',row);
+}
+
+V.riyad=async()=>{
+ el('h2','📗 رياض الصالحين');
+ const q=el('input');q.placeholder='ابحث بكلمة في الكتاب كله...';
+ const box=el('div','جاري التحميل...');
+ let b;try{b=await getBook()}catch{return void(box.textContent='الكتاب محتاج نت أول مرة.')}
+ if(!box.isConnected)return;
+ const index=()=>{box.textContent='';
+  const mark=get('riyad',0);
+  if(mark)btn('📖 تابع من حديث '+mark,()=>hadiths(box,b.list,Math.floor((mark-1)/20)),'gold item',box);
+  b.chapters.forEach(c=>{const items=b.list.filter(h=>h.c===c.id);if(!items.length)return;
+   btn(`${c.name} (${items.length})`,()=>{hadiths(box,items);scrollTo(0,0)},'light item',box)});
+ };
+ let timer;
+ q.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{
+  const w=norm(q.value.trim());if(w.length<2)return index();
+  hadiths(box,b.list.filter(h=>h.k.includes(w)));
+ },400)};
+ btn('☰ فهرس الكتاب',()=>{q.value='';index()},'light',$('app'));
+ $('app').insertBefore($('app').lastChild,box);
+ index();
+};
+const oldLinks=links;links=()=>{const c=oldLinks();btn('📗 رياض الصالحين',()=>go('riyad'),'light item',c);return c};
+
+const v=get('view',null);
+if(v&&['riyad','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
