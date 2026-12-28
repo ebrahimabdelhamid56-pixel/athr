@@ -2448,5 +2448,23 @@ V.qibla=a=>{
 if(get('view',null)?.v==='qibla')go('qibla');
 })();
 </script>
+<script>
+/* أثر: خط الأبلكيشن */
+(()=>{
+const SIZES=[['صغير',0.9],['عادي',1],['كبير',1.15],['كبير أوي',1.3]];
+const style=document.createElement('style');document.head.append(style);
+const apply=()=>{style.textContent=`#app,header,#toast,.modal .card{zoom:${get('appZoom',1)}}`};
+
+const old=V.more;
+V.more=a=>{
+ old(a);
+ const c=card('🔠 خط الأبلكيشن'),row=el('div','','row',c);
+ SIZES.forEach(([name,z])=>btn(name,()=>{set('appZoom',z);apply();go('more')},get('appZoom',1)===z?'gold':'light',row));
+ $('app').prepend(c);
+};
+apply();
+if(get('view',null)?.v==='more')go('more');
+})();
+</script>
 </body>
 </html>
