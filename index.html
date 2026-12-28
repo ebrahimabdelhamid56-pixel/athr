@@ -2370,5 +2370,57 @@ const v=get('view',null);
 if(v&&['quran','offq'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: تنزيل كل السور مرة واحدة */
+(()=>{
+const pad=n=>String(n).padStart(3,'0');
+let busy=false,cancel=false,label='⬇️ تنزيل كل السور',button=null;
+const paint=t=>{label=t;if(button)button.textContent=t};
+
+async function downloadAll(){
+ if(busy){cancel=true;return paint('⏳ بيقف...')}
+ const reciter=get('offReciter','Minshawy_Murattal_128kbps');
+ if(!confirm('المصحف كامل ممكن ياخد من 1 لـ 2.5 جيجا حسب الشيخ. يفضل تكون على واي فاي. تكمل؟'))return;
+ busy=true;cancel=false;paint('⏳ 0%');
+ let lock=null;try{lock=await navigator.wakeLock?.request('screen')}catch{}
+ try{
+  navigator.storage?.persist?.();
+  const all=await load(Q+'surah','surahs'),cache=await caches.open('athar-quran');
+  const saved=new Set((await cache.keys()).map(x=>x.url));
+  const list=all.flatMap(s=>Array.from({length:s.numberOfAyahs},(_,i)=>`https://everyayah.com/data/${reciter}/${pad(s.number)}${pad(i+1)}.mp3`));
+  let done=0,next=0;
+  const worker=async()=>{
+   while(!cancel&&next<list.length){
+    const u=list[next++];
+    if(!saved.has(u)){
+     for(let tries=1;;tries++){
+      try{const r=await fetch(u);if(!r.ok)throw 0;await cache.put(u,r);break}
+      catch(e){if(e?.name==='QuotaExceededError'||tries===3){cancel=true;throw e}
+       await new Promise(ok=>setTimeout(ok,2000))}
+     }
+    }
+    paint(`⏸ ${(++done/list.length*100).toFixed(1)}%`);
+   }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  if(cancel)paint('▶ كمل التنزيل');
+  else{paint('✅ المصحف كله متنزل');toast('تم تنزيل المصحف كامل');if(get('view',null)?.v==='offq')go('offq')}
+ }catch(e){
+  paint('🔄 كمل التنزيل');
+  toast(e?.name==='QuotaExceededError'?'مساحة الموبايل مش كفاية':'التنزيل وقف، اتأكد من النت');
+ }
+ busy=false;lock?.release?.().catch(()=>{});
+}
+
+const old=V.offq;
+V.offq=async a=>{
+ if(!busy)label='⬇️ تنزيل كل السور';
+ button=btn(label,downloadAll,'gold');
+ button.style.cssText='position:fixed;left:12px;bottom:110px;z-index:7;box-shadow:0 4px 14px #0005';
+ await old(a);
+};
+if(get('view',null)?.v==='offq')go('offq');
+})();
+</script>
 </body>
 </html>
