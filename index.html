@@ -69,6 +69,8 @@ nav button.on{color:var(--green);animation:pop .4s ease}
 </style>
 </head>
 <body>
+  <div id="splash" style="position:fixed;inset:0;background:#1F5A45;color:#fff;display:grid;place-items:center;font-size:48px;z-index:99">أثر 🌿</div>
+<script>addEventListener('load',()=>document.getElementById('splash')?.remove())</script>
 <header><div><b>أثر 🌿</b><small id="slogan"></small></div><button onclick="theme()">◐ المظهر</button></header>
 <div id="toast" hidden></div>
 <main id="app"></main>
@@ -1017,7 +1019,6 @@ V.home=()=>{oldHome();
  el('p',msg||(get('offline',false)?'✅ المحتوى متنزّل':'لسه متنزّلش'),'',c).id='off';
  btn('تنزيل / تحديث',start,'light item',c);
 };
-if(!get('offline',false)&&navigator.onLine)start();
 go('home');
 })();
 </script>
