@@ -2001,5 +2001,137 @@ const v=get('view',null);
 if(v&&['lessons','steps','zikr'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: الترديد ورا الشيخ + السنن والفضائل + رمضان + تجديد يومي */
+(()=>{
+/* ===== استمع / وقف / كمل ===== */
+const BASES=['https://cdn.jsdelivr.net/gh/rn0x/Adhkar-json@main','https://raw.githubusercontent.com/rn0x/Adhkar-json/main'];
+const au=new Audio();let cur=null,rate=1;
+const norm=s=>plain(s).replace(/ی/g,'ي').replace(/ى/g,'ي').replace(/ـ/g,'');
+const strip=s=>norm(s).replace(/\[[^\]]*\]/g,'').replace(/\([^()]*(مرات|مرة|مره)[^()]*\)/g,'').replace(/[^ء-ي]/g,'');
+const pad=n=>String(n).padStart(3,'0');
+const hisn=n=>BASES.map(u=>`${u}/audio/${n}.mp3`);
+const QURAN=[[/كرسيه/,2,[255]],[/قل هو الله احد/,112,[1,2,3,4]],[/برب الفلق/,113,[1,2,3,4,5]],[/برب الناس/,114,[1,2,3,4,5,6]]];
+
+async function sources(text){
+ const q=[];
+ QURAN.forEach(([re,s,a])=>{if(re.test(norm(text)))a.forEach(n=>q.push([`https://everyayah.com/data/Minshawy_Murattal_128kbps/${pad(s)}${pad(n)}.mp3`]))});
+ if(q.length)return q;
+ const a=strip(text),head=a.slice(0,30);
+ if(head.includes('اصبحناواصبحالملك'))return [hisn(a.includes('ربالعالمين')?89:77)];
+ if(head.includes('امسيناوامسيالملك'))return [['masa1.mp3']];
+ if(head.includes('اللهمبكامسينا'))return [['masa2.mp3']];
+ let best,score=0;
+ (await load(HISN,'hisn')).flatMap(c=>c.array).forEach(z=>{
+  const b=strip(z.text);let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const r=a.length/b.length;
+  if(i>=a.length*.6&&r>.6&&r<1.6&&i>score){score=i;best=z}
+ });
+ return best?[BASES.map(u=>u+best.audio)]:[];
+}
+function halt(){au.pause();au.onended=au.onerror=null;if(cur)cur.b.textContent='🎧 استمع';cur=null}
+function playAt(){
+ au.src=cur.list[cur.i][cur.j];au.defaultPlaybackRate=au.playbackRate=rate;
+ au.play().then(()=>{if(cur)cur.b.textContent='⏸ وقف وردد'}).catch(e=>{if(cur&&e.name==='NotAllowedError')cur.b.textContent='▶ كمل'});
+}
+async function toggle(p,b){
+ if(cur?.b===b){
+  if(!cur.list)return;
+  if(au.paused){au.play();b.textContent='⏸ وقف وردد'}else{au.pause();b.textContent='▶ كمل'}
+  return;
+ }
+ halt();const me=cur={p,b,i:0,j:0};b.textContent='⏳ استنى';
+ let list=[];try{list=await sources(p.textContent)}catch{}
+ if(cur!==me)return;
+ if(!list.length){halt();return toast('مفيش تسجيل للذكر ده')}
+ me.list=list;
+ au.onended=()=>{me.j=0;if(++me.i<list.length)playAt();else halt()};
+ au.onerror=()=>{if(++me.j<list[me.i].length)playAt();else{const f=list[me.i][0];halt();toast(f.startsWith('masa')?'ضيف تسجيل المساء باسم '+f:'الصوت محتاج نت')}};
+ playAt();
+}
+function upgrade(){
+ if(cur&&!cur.p.isConnected)halt();
+ $('app').querySelectorAll('p.zt').forEach(p=>{
+  const row=p.nextElementSibling;
+  if(!row?.classList.contains('row')||row.dataset.pp)return;
+  const old=[...row.children].find(x=>x.textContent.includes('استمع'));if(!old)return;
+  row.dataset.pp='1';
+  const b=btn('🎧 استمع',()=>toggle(p,b),'gold',row);old.replaceWith(b);
+  btn('⏪ ٥ ثواني',()=>{if(cur?.b===b)au.currentTime=Math.max(0,au.currentTime-5)},'light',row);
+  const s=btn(rate<1?'🐢 بطيء':'🚶 عادي',()=>{rate=rate<1?1:.75;au.playbackRate=rate;s.textContent=rate<1?'🐢 بطيء':'🚶 عادي'},'light',row);
+ });
+}
+new MutationObserver(upgrade).observe($('app'),{childList:true,subtree:true,characterData:true});
+const oldGo=go;go=(...a)=>{halt();oldGo(...a)};
+
+/* ===== السنن والفضائل ===== */
+const hijri=d=>{const p=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'numeric'}).formatToParts(d),v=t=>+p.find(x=>x.type===t).value;return{d:v('day'),m:v('month')}};
+const SUNAN=[
+['🕌 سنن يوم الجمعة',[
+ ['الغسل والسواك والطيب','«الغُسْلُ يومَ الجمعةِ واجبٌ على كلِّ محتلمٍ، وأن يَسْتَنَّ، وأن يَمَسَّ طيبًا إن وجد»، والجمهور على أن الغسل سنة مؤكدة.','البخاري 880'],
+ ['التبكير للمسجد','من اغتسل ثم ذهب في الساعة الأولى فكأنما قرّب بدنة، ثم بقرة، ثم كبشًا، ثم دجاجة، ثم بيضة.','البخاري 881'],
+ ['الإنصات للخطبة','«إذا قلتَ لصاحبِك يومَ الجمعةِ أنصِتْ والإمامُ يخطبُ فقد لغوتَ».','البخاري 934'],
+ ['سورة الكهف','«من قرأ سورةَ الكهفِ يومَ الجمعةِ أضاء له من النورِ ما بين الجمعتين».','الحاكم، وصححه الألباني'],
+ ['الصلاة على النبي ﷺ','أمرنا ﷺ بالإكثار من الصلاة عليه يوم الجمعة لأنها معروضة عليه.','أبو داود 1047'],
+ ['ساعة الإجابة','فيه ساعة لا يوافقها عبد مسلم يسأل الله شيئًا إلا أعطاه إياه.','البخاري 935']]],
+['🌙 صيام الاثنين والخميس',[['الأجر والحديث','«تُعرَضُ الأعمالُ يومَ الاثنينِ والخميسِ، فأُحبُّ أن يُعرَضَ عملي وأنا صائمٌ».','الترمذي 747']]],
+['🌕 الأيام البيض',[['13 و14 و15 من الشهر الهجري','«إذا صمتَ من الشهرِ ثلاثًا فصُمْ ثلاثَ عشرةَ وأربعَ عشرةَ وخمسَ عشرةَ».','الترمذي 761'],['الأجر','صيام ثلاثة أيام من كل شهر كصيام الدهر. ويُستثنى 13 ذي الحجة لأنه من أيام التشريق.','البخاري ومسلم']]],
+['⛰️ يوم عرفة (9 ذو الحجة)',[['لغير الحاج','«صيامُ يومِ عرفةَ أحتسبُ على اللهِ أن يُكفِّرَ السنةَ التي قبلَه والسنةَ التي بعدَه».','مسلم 1162']]],
+['📿 تاسوعاء وعاشوراء (9 و10 محرم)',[['عاشوراء','صيامه أحتسب على الله أن يكفر السنة التي قبله.','مسلم 1162'],['تاسوعاء','«لئن بقيتُ إلى قابلٍ لأصومنَّ التاسعَ».','مسلم 1134']]],
+['🗓️ ست من شوال',[['الأجر','«من صام رمضانَ ثم أتبعَه ستًّا من شوالٍ كان كصيامِ الدهرِ».','مسلم 1164']]],
+['🕋 عشر ذي الحجة',[['فضلها','العمل الصالح فيها أحب إلى الله من العمل في غيرها، فأكثر من الذكر والصدقة والصيام في التسع الأولى.','البخاري 969']]],
+['🤲 السنن الرواتب',[['12 ركعة','2 قبل الفجر، 4 قبل الظهر و2 بعده، 2 بعد المغرب، 2 بعد العشاء. من صلاها في يوم وليلة بُني له بيت في الجنة.','مسلم 728، والترمذي 415']]]];
+
+V.sunan=()=>{el('h2','🌿 السنن والفضائل');SUNAN.forEach(([t,items],i)=>btn(t,()=>go('sunna',i),'light item'))};
+V.sunna=i=>{const [t,items]=SUNAN[i];el('h2',t);
+ items.forEach(([h,x,src])=>{const c=card(h);el('p',x,'',c);el('small','المصدر: '+src,'',c)});
+ if(i===0){const c=card('✅ سنن الجمعة النهارده');['الغسل','السواك','الطيب','أحسن الثياب','التبكير','سورة الكهف','الصلاة على النبي','الدعاء آخر ساعة'].forEach(w=>check(c,'fri_'+day(),w,w));
+  btn('📖 اقرأ سورة الكهف',()=>go('page',293),'gold item',c)}
+};
+const oldLinks=links;links=()=>{const c=oldLinks();btn('🌿 السنن والفضائل',()=>go('sunan'),'light item',c);return c};
+
+/* تنبيه سنة النهارده وبكرة */
+function occasions(date){
+ const h=hijri(date),w=date.getDay(),r=[];
+ if(w===5)r.push([0,'يوم الجمعة']);
+ if(h.m!==9){
+  const banned=(h.m===10&&h.d===1)||(h.m===12&&h.d>=10&&h.d<=13);
+  if(!banned&&(w===1||w===4))r.push([1,w===1?'صيام الاثنين':'صيام الخميس']);
+  if(!banned&&h.d>=13&&h.d<=15)r.push([2,'الأيام البيض']);
+  if(h.m===12&&h.d===9)r.push([3,'يوم عرفة']);
+  if(h.m===1&&(h.d===9||h.d===10))r.push([4,h.d===9?'تاسوعاء':'عاشوراء']);
+ }
+ return r;
+}
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);
+ const list=[...occasions(new Date()).map(x=>['النهارده',...x]),...occasions(tomorrow).map(x=>['بكرة',...x])];
+ if(!list.length)return;
+ const c=card('🌿 سنن قريبة');
+ list.forEach(([when,i,n])=>btn(when+': '+n,()=>go('sunna',i),'light item',c));
+ $('app').prepend(c);
+};
+
+/* ===== إضافات رمضان ===== */
+const oldRam=V.ramadan;
+V.ramadan=()=>{oldRam();
+ const a=card('🌟 فضائل رمضان');
+ ['من صام رمضان إيمانًا واحتسابًا غُفر له ما تقدم من ذنبه. (البخاري 38)','من قام ليلة القدر إيمانًا واحتسابًا غُفر له ما تقدم من ذنبه. (البخاري 1901)','تسحروا فإن في السحور بركة. (البخاري 1923)','لا يزال الناس بخير ما عجلوا الفطر. (البخاري 1957)','من فطّر صائمًا كان له مثل أجره. (الترمذي 807)'].forEach(t=>el('p',t,'',a));
+ const s=card('✅ سنن الصائم النهارده');['السحور','تعجيل الفطر','الإفطار على رطب أو تمر أو ماء','الدعاء عند الفطر','السواك','كف اللسان','ورد القرآن','صدقة'].forEach(w=>check(s,'sawm_'+day(),w,w));
+ const q=card('✨ ليالي الوتر في العشر الأواخر');[21,23,25,27,29].forEach(n=>check(q,'qadr',n,'ليلة '+n));
+ el('p','اللهم إنك عفو تحب العفو فاعف عني','ayah',q);
+ const b=btn('🔄 تصفير خطة رمضان',()=>{if(confirm('تبدأ رمضان من الأول؟')){['fast','juz','qadr'].forEach(k=>set(k,[]));go('ramadan')}},'light item');
+};
+
+/* ===== تجديد آية وحديث اليوم ===== */
+let shown=day();
+const refresh=()=>{if(!document.hidden&&shown!==day()&&get('view',null)?.v==='home'){shown=day();go('home')}};
+document.addEventListener('visibilitychange',refresh);setInterval(refresh,60000);
+
+const v=get('view',null);
+go(v&&v.v!=='admin'&&V[v.v]?v.v:'home',v?.a);
+})();
+</script>
 </body>
 </html>
