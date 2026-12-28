@@ -2133,5 +2133,159 @@ const v=get('view',null);
 go(v&&v.v!=='admin'&&V[v.v]?v.v:'home',v?.a);
 })();
 </script>
+<script>
+/* أثر: قصص الأنبياء بصوت شيخ + الآيات والتفسير */
+(()=>{
+const ITEM='prophets_stories_Nabel-ElAwadde';
+const norm=s=>plain(s).replace(/ى/g,'ي').replace(/ی/g,'ي');
+const KEYS={'آدم':'ادم','إدريس':'ادريس','نوح':'نوح','هود':'هود','صالح':'صالح','إبراهيم':'ابراهيم','لوط':'لوط','إسماعيل':'ابراهيم','إسحاق':'ابراهيم','يعقوب':'يوسف','يوسف':'يوسف','أيوب':'ايوب','شعيب':'شعيب','موسى':'موسي','هارون':'موسي','داود':'داو','سليمان':'سليمان','يونس':'يونس','زكريا':'زكريا','يحيى':'زكريا','عيسى':'عيس','محمد':'محمد'};
+const V_={
+'آدم':['2:30-39','7:11-25','20:115-123'],'إدريس':['19:56-57','21:85-86'],'نوح':['11:25-48','23:23-30','71:1-28'],
+'هود':['7:65-72','11:50-60','46:21-26'],'صالح':['7:73-79','11:61-68','26:141-159','91:11-15'],
+'إبراهيم':['6:74-83','21:51-71','37:83-113','2:124-132','14:35-41'],'لوط':['7:80-84','11:77-83','15:57-77'],
+'إسماعيل':['2:125-129','19:54-55','37:101-107'],'إسحاق':['11:69-73','37:112-113'],'يعقوب':['2:132-133','12:83-87','12:93-100'],
+'يوسف':['12:4-35','12:36-57','12:58-101'],'أيوب':['21:83-84','38:41-44'],'شعيب':['7:85-93','11:84-95'],
+'موسى':['28:3-43','20:9-98','26:10-68','18:60-82','5:20-26'],'هارون':['20:29-36','20:90-94','7:150-151'],
+'ذو الكفل':['21:85-86','38:48-48'],'داود':['2:251-251','34:10-11','38:17-26'],'سليمان':['27:15-44','34:12-14','38:30-40'],
+'إلياس':['37:123-132'],'اليسع':['6:86-86','38:48-48'],'يونس':['10:98-98','21:87-88','37:139-148'],
+'زكريا':['3:37-41','19:2-11'],'يحيى':['19:12-15'],'عيسى':['3:45-55','19:16-36','5:110-115','4:157-158']};
+const SIRA_V=[['أول ما نزل في غار حراء','96:1-5'],['بعد فترة انقطاع الوحي','74:1-7'],['تطمين النبي ﷺ','93:1-11'],['الجهر بالدعوة','15:94-96'],['الإسراء','17:1-1'],['الهجرة والغار','9:40-40'],['غزوة بدر','3:123-127'],['غزوة أحد','3:139-144'],['غزوة الخندق','33:9-25'],['صلح الحديبية','48:1-4'],['بشارة فتح مكة','48:27-27'],['حجة الوداع: إكمال الدين','5:3-3'],['سورة النصر','110:1-3'],['خاتم النبيين','33:40-40']];
+
+const reader=new Audio();let playing=null;
+const pad=n=>String(n).padStart(3,'0');
+function quiet(){reader.pause();reader.onended=null;if(playing)playing.textContent='🎧 اسمع الآيات';playing=null}
+const oldGo=go;go=(...a)=>{quiet();document.querySelectorAll('#app audio').forEach(x=>x.pause());oldGo(...a)};
+
+async function lecture(name){
+ const key=KEYS[name],c=card('🎙️ القصة بصوت الشيخ نبيل العوضي');
+ if(!key)return void el('p','مفيش تسجيل منفصل لهذا النبي، اسمع الآيات تحت.','',c);
+ const p=el('p','جاري التحميل...','',c);
+ try{const d=await (await fetch('https://archive.org/metadata/'+ITEM)).json();
+  const files=d.files.filter(f=>f.name.endsWith('.mp3')&&norm(f.name).includes(key));
+  if(!files.length)return void(p.textContent='التسجيل مش موجود حاليًا.');
+  p.remove();
+  files.forEach(f=>{el('p',f.name.split('/').pop().replace('.mp3',''),'',c);
+   const a=el('audio','','',c);a.controls=true;a.preload='none';a.style.width='100%';
+   a.src=`https://archive.org/download/${ITEM}/${encodeURIComponent(f.name)}`;
+   const mem='pos_'+f.name;
+   a.onplay=()=>{quiet();const t=get(mem,0);if(t>5&&a.currentTime<1)a.currentTime=t};
+   a.ontimeupdate=()=>{if(Math.floor(a.currentTime)%5===0&&a.currentTime>0)set(mem,a.currentTime)};
+  });
+ }catch{p.textContent='التسجيل محتاج إنترنت.'}
+}
+
+async function show(box,ref){
+ quiet();box.textContent='جاري التحميل...';
+ const [s,range]=ref.split(':'),[from,to]=range.split('-').map(Number);
+ try{
+  const q=await load(Q+`surah/${s}/quran-uthmani`,'s'+s),t=await load(Q+`surah/${s}/ar.muyassar`,'m'+s);
+  if(!box.isConnected)return;box.textContent='';
+  const list=q.ayahs.slice(from-1,to),els=[];
+  const play=i=>{if(i>=list.length)return quiet();
+   els.forEach(e=>e.style.background='');els[i].style.background='#C8A24A33';els[i].scrollIntoView({block:'center',behavior:'smooth'});
+   reader.src=`https://everyayah.com/data/Minshawy_Murattal_128kbps/${pad(s)}${pad(list[i].numberInSurah)}.mp3`;
+   reader.onended=()=>play(i+1);reader.play().catch(()=>{toast('الصوت محتاج نت');quiet()})};
+  btn('🎧 اسمع الآيات',function(){
+   if(playing!==this){quiet();playing=this;this.textContent='⏸ وقف';play(0)}
+   else if(reader.paused){reader.play();this.textContent='⏸ وقف'}
+   else{reader.pause();this.textContent='▶ كمل'}
+  },'gold item',box);
+  list.forEach((a,i)=>{const c=el('div','','card',box);els.push(c);el('p',a.text+' ﴿'+a.numberInSurah+'﴾','ayah',c);
+   el('p',t.ayahs[from-1+i].text,'',c);el('small','التفسير الميسر','',c)});
+ }catch{box.textContent='الآيات محتاجة إنترنت أول مرة.'}
+}
+
+async function verses(items){
+ const c=card('📖 الآيات وتفسيرها');let names=[];
+ try{names=await load(Q+'surah','surahs')}catch{}
+ items.forEach(([label,ref])=>{
+  const [s,r]=ref.split(':');const box=document.createElement('div');
+  btn(`${label||names[s-1]?.name||'سورة '+s} (${r})`,()=>show(box,ref),'light item',c);c.append(box);
+ });
+}
+
+const oldProphet=V.prophet;
+V.prophet=i=>{oldProphet(i);
+ const name=$('app').querySelector('.card h3').textContent.replace('قصة ','');
+ [...$('app').querySelectorAll('button')].filter(b=>/اسمع|إيقاف/.test(b.textContent)).forEach(b=>b.remove());
+ lecture(name);verses((V_[name]||[]).map(r=>['',r]));
+};
+const oldSira=V.sira;
+V.sira=()=>{oldSira();
+ const intro=$('app').querySelector('h2');
+ btn('📚 السيرة الكاملة: نبيل العوضي (١٠ أجزاء)',()=>window.open('https://midad.com/collection/455462','_blank'),'gold item');
+ intro.after($('app').lastChild);
+ lecture('محمد');verses(SIRA_V);
+};
+
+const v=get('view',null);
+if(v&&['prophet','sira'].includes(v.v))go(v.v,v.a);
+})();
+</script>
+<script>
+/* أثر: تحديث التطبيق برسائل على الشاشة */
+(()=>{
+const sig=d=>[d.querySelector('style'),...[...d.scripts].filter(s=>!s.src)].map(x=>x?.textContent||'').join('');
+const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return s.length+':'+h};
+
+function popup(){
+ document.querySelector('.upd')?.remove();
+ const m=el('div','','modal upd',document.body),c=el('div','','card',m);c.style.cssText='width:100%;text-align:center';
+ const title=el('h3','','',c),bar=el('progress','','',c),info=el('p','','',c);
+ bar.max=100;bar.hidden=true;
+ return{title,bar,info,done:(t,x='')=>{title.textContent=t;info.textContent=x;bar.hidden=true;btn('تمام',()=>m.remove(),'item',c)}};
+}
+
+async function download(progress){
+ const r=await fetch('index.html?v='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-'}});
+ if(!r.ok)throw 0;
+ const reader=r.body.getReader(),parts=[];let got=0;
+ for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);got+=value.length;progress(got)}
+ const html=await new Blob(parts).text();
+ if(!html.includes('</html>'))throw 0;
+ return html;
+}
+
+async function update(){
+ const p=popup();
+ if(!navigator.onLine)return p.done('مفيش إنترنت','افتح النت وجرب تاني.');
+ p.title.textContent='🔍 بندوّر على تحديث...';
+ try{
+  const size=new Blob([document.documentElement.outerHTML]).size;
+  const html=await download(got=>{
+   p.bar.hidden=false;p.bar.value=Math.min(95,got/size*100);
+  });
+  const fresh=sig(new DOMParser().parseFromString(html,'text/html'));
+  if(hash(fresh)===hash(sig(document)))return p.done('✅ لا يوجد تحديثات','التطبيق عندك آخر نسخة.');
+
+  p.title.textContent='📥 فيه تحديث جديد، بيتحمل...';p.bar.hidden=false;p.bar.value=96;
+  if(window.caches)for(const name of (await caches.keys()).filter(n=>n.startsWith('athar-v'))){
+   const c=await caches.open(name);
+   for(const u of ['./','index.html',location.pathname])
+    await c.put(u,new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+  }
+  await (await navigator.serviceWorker?.getRegistration())?.update().catch(()=>{});
+  set('updating',hash(fresh));
+  p.bar.value=100;p.info.textContent='جاري التثبيت...';
+  setTimeout(()=>location.reload(),800);
+ }catch{p.done('التحديث فشل','اتأكد من النت وجرب تاني.')}
+}
+
+const oldMore=V.more;
+V.more=()=>{oldMore();
+ [...$('app').querySelectorAll('button')].filter(b=>b.textContent.includes('تحديث التطبيق')).forEach(b=>b.remove());
+ btn('🔄 تحديث التطبيق',update,'gold item');
+};
+
+/* رسالة بعد ما التطبيق يفتح من جديد */
+const target=get('updating',null);
+if(target){
+ set('updating',null);
+ if(target===hash(sig(document)))popup().done('✅ تم تحديث التطبيق','استمتع بالنسخة الجديدة 🌿');
+ else popup().done('التحديث لسه ما اتطبقش','اقفل التطبيق خالص وافتحه تاني.');
+}
+if(get('view',null)?.v==='more')go('more');
+})();
+</script>
 </body>
 </html>
