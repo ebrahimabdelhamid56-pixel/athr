@@ -2422,5 +2422,31 @@ V.offq=async a=>{
 if(get('view',null)?.v==='offq')go('offq');
 })();
 </script>
+<script>
+/* أثر: تنبيه واهتزاز عند اتجاه القبلة */
+(()=>{
+const old=V.qibla;
+V.qibla=a=>{
+ old(a);
+ const c=$('app').querySelector('.card');if(!c)return;
+ let inside=false,away=null;
+ new MutationObserver(()=>{
+  if(!c.isConnected)return;
+  if(c.textContent.includes('أنت باتجاه القبلة')){
+   clearTimeout(away);away=null;
+   if(inside)return;
+   inside=true;
+   navigator.vibrate?.([300,100,300]);
+   const m=el('div','🕋 ✅ أنت في الاتجاه الصحيح','',document.body);
+   m.style.cssText='position:fixed;top:40%;left:25px;right:25px;background:#1F5A45;color:#fff;border:3px solid #C8A24A;border-radius:20px;padding:30px 15px;text-align:center;font-size:22px;font-weight:800;z-index:30;pointer-events:none';
+   setTimeout(()=>m.remove(),3000);
+  }else if(inside&&!away){
+   away=setTimeout(()=>{inside=false;away=null},1500);
+  }
+ }).observe(c,{subtree:true,childList:true,characterData:true});
+};
+if(get('view',null)?.v==='qibla')go('qibla');
+})();
+</script>
 </body>
 </html>
