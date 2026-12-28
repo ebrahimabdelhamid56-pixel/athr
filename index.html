@@ -1593,5 +1593,16 @@ setInterval(async()=>{if(!get('azanOn',false))return;try{
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: توفير استهلاك الفيديو */
+(()=>{
+const make=document.createElement.bind(document);
+document.createElement=(tag,o)=>{const e=make(tag,o);
+ if(String(tag).toLowerCase()==='video'){e.setAttribute('preload','none');
+  Object.defineProperty(e,'preload',{get:()=>'none',set(){}})}
+ return e};
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
