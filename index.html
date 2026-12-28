@@ -1088,5 +1088,22 @@ V.lessons=async()=>{
 go('home');
 })();
 </script>
+<script>
+/* أثر: الرجوع لنفس المكان */
+(()=>{
+let now=get('view',null);
+const oldGo=go;
+go=(v,a,...r)=>{oldGo(v,a,...r);now={v,a,y:0,t:Date.now()};set('view',now)};
+const save=()=>{if(now){now.y=scrollY;now.t=Date.now();set('view',now)}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+addEventListener('pagehide',save);
+
+const s=get('view',null);
+if(s&&s.v!=='admin'&&V[s.v]&&Date.now()-s.t<6*36e5){
+ go(s.v,s.a??undefined);
+ setTimeout(()=>scrollTo(0,s.y||0),700);
+}
+})();
+</script>
 </body>
 </html>
