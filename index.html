@@ -1383,5 +1383,215 @@ V.lessons=async()=>{await oldLessons();retry()};
 $('nav').addEventListener('click',()=>tries=0);
 })();
 </script>
+<script>
+/* أثر: تبديل الفيديو والإعجاب والحفظ والأذان */
+(()=>{
+let sb=null;
+const f0=window.fetch.bind(window);
+window.fetch=(u,o)=>{const h=o?.headers;if(h?.apikey&&h.Authorization)sb={base:new URL(u).origin,key:h.apikey,token:h.Authorization.slice(7)};return f0(u,o)};
+const head=()=>({apikey:sb.key,Authorization:'Bearer '+sb.token});
+const db=async(mode,fn)=>{const d=await new Promise((ok,no)=>{const r=indexedDB.open('athar',1);r.onsuccess=()=>ok(r.result);r.onerror=no});
+ return new Promise((ok,no)=>{const t=d.transaction('m',mode),q=fn(t.objectStore('m'));t.oncomplete=()=>ok(q.result);t.onerror=no})};
+
+/* تبديل الفيديو */
+async function swap(src,i,file){
+ if(src.startsWith('blob:')){
+  const all=await db('readonly',s=>s.getAll()),ids=await db('readonly',s=>s.getAllKeys()),n=all.length-1-i;
+  return db('readwrite',s=>s.put({...all[n],file,type:file.type,moved:false},ids[n]));
+ }
+ if(!sb||sb.token===sb.key)throw 'سجل دخول بالإيميل الأول';
+ const name=Date.now()+'.'+file.name.split('.').pop(),path=sb.base+'/storage/v1/object/';
+ let r=await f0(path+'lessons/'+name,{method:'POST',headers:{...head(),'Content-Type':file.type},body:file});
+ if(!r.ok)throw 'فشل الرفع';
+ r=await f0(sb.base+'/rest/v1/lessons?url=eq.'+encodeURIComponent(src),{method:'PATCH',headers:{...head(),'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({url:path+'public/lessons/'+name,type:file.type})});
+ if(!r.ok||!(await r.json()).length)throw 'فشل التبديل';
+ f0(path+'lessons/'+src.split('/').pop(),{method:'DELETE',headers:head()});
+}
+
+/* حفظ بعلامة أثر */
+const mark=(x,w,h)=>{const s=Math.max(20,w/16);x.font=`bold ${s}px Cairo,sans-serif`;x.fillStyle='#ffffffcc';x.shadowColor='#000';x.shadowBlur=6;x.textAlign='left';x.fillText('أثر 🌿',s/2,h-s/2);x.shadowBlur=0};
+function saver(m,parent){
+ let el_=null,out=null;
+ const b=btn('⬇️ حفظ',()=>{
+  if(out)return navigator.share({files:[out]}).then(()=>{},()=>{});
+  if(el_)return el_.tagName==='IMG'?photo():record();
+  load_();
+ },'light',parent);
+ const done=(blob,ext)=>{out=new File([blob],'athar.'+ext,{type:blob.type});b.textContent='✅ دوس للحفظ'};
+ async function load_(){b.textContent='⏳ بيتحمل...';
+  try{const blob=await (await f0(m.src.split('#')[0])).blob(),img=m.tagName==='IMG';
+   const e=document.createElement(img?'img':'video');e.src=URL.createObjectURL(blob);e.playsInline=true;e.raw=blob;
+   await new Promise((ok,no)=>{e[img?'onload':'onloadedmetadata']=ok;e.onerror=no;e.load?.()});
+   el_=e;b.textContent='🎬 دوس لإضافة علامة أثر';
+  }catch{b.textContent='⬇️ حفظ';toast('التحميل فشل')}}
+ function photo(){const c=document.createElement('canvas');c.width=el_.naturalWidth;c.height=el_.naturalHeight;const x=c.getContext('2d');x.drawImage(el_,0,0);mark(x,c.width,c.height);c.toBlob(v=>done(v,'jpg'),'image/jpeg',.95)}
+ function record(){
+  const v=el_;el_=null;
+  try{
+   const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d');
+   const a=new AudioContext(),dest=a.createMediaStreamDestination();a.createMediaElementSource(v).connect(dest);a.resume();
+   const stream=c.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   const type=MediaRecorder.isTypeSupported('video/mp4')?'video/mp4':'video/webm';
+   const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:4e6}),parts=[];
+   rec.ondataavailable=e=>parts.push(e.data);
+   rec.onstop=()=>{a.close();done(new Blob(parts,{type}),type.split('/')[1])};
+   const draw=()=>{x.drawImage(v,0,0,c.width,c.height);mark(x,c.width,c.height);b.textContent='🎬 '+Math.round(v.currentTime/v.duration*100||0)+'%';if(!v.ended)requestAnimationFrame(draw)};
+   v.onended=()=>rec.stop();
+   v.play().then(()=>{rec.start();draw()}).catch(()=>done(v.raw,'mp4'));
+  }catch{done(v.raw,'mp4');toast('الجهاز مش بيدعم العلامة، هيتحفظ من غيرها')}
+ }
+}
+
+/* قلب ولايك */
+async function reacts(src,parent){
+ const id=src.split('/').pop(),counts={};
+ if(sb)try{(await (await f0(sb.base+'/rest/v1/reactions?url=eq.'+id,{headers:head()})).json()).forEach(r=>counts[r.kind]=r.n)}catch{}
+ [['heart','❤️'],['like','👍']].forEach(([k,icon])=>{const key='r_'+k+id;
+  const b=btn('',async()=>{const on=!get(key,false);set(key,on);counts[k]=Math.max(0,(counts[k]||0)+(on?1:-1));paint();
+   if(sb)f0(sb.base+'/rest/v1/rpc/react',{method:'POST',headers:{...head(),'Content-Type':'application/json'},body:JSON.stringify({u:id,k,d:on?1:-1})}).catch(()=>{})},'',parent);
+  const paint=()=>{b.textContent=icon+' '+(counts[k]||(get(key,false)?1:0));b.className=get(key,false)?'gold':'light'};paint()});
+}
+
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ [...$('app').querySelectorAll('.card')].filter(c=>c.querySelector('video,img')).forEach((c,i)=>{
+  const m=c.querySelector('video,img'),src=m.src.split('#')[0],row=el('div','','row',c);
+  saver(m,row);if(src.startsWith('http'))reacts(src,row);
+  if(!unlocked)return;
+  const pick=el('input','','',c);pick.type='file';pick.accept='video/*,image/*';pick.hidden=true;
+  const sw=btn('🔁 تبديل الفيديو',()=>pick.click(),'light',c);
+  pick.onchange=async()=>{const file=pick.files[0];if(!file)return;sw.textContent='جاري التبديل...';
+   try{await swap(src,i,file);toast('تم التبديل');go('lessons')}
+   catch(e){sw.textContent='🔁 تبديل الفيديو';toast(typeof e==='string'?e:'فشل التبديل')}};
+ });
+};
+
+/* الأذان */
+const M={'adhan1.mp3':'الشيخ محمد رفعت','adhan2.mp3':'الشيخ المنشاوي','adhan3.mp3':'الشيخ الحصري','adhan4.mp3':'مؤذن آخر'};
+const azan=new Audio();
+const playAzan=()=>{azan.src=get('muezzin','adhan1.mp3');azan.play().catch(()=>toast('ملف الأذان مش موجود أو محتاج تضغط تجربة'))};
+const oldMore=V.more;
+V.more=()=>{oldMore();const c=card('🕌 الأذان'),s=el('select','','',c);
+ Object.entries(M).forEach(([k,n])=>s.add(new Option(n,k)));s.value=get('muezzin','adhan1.mp3');s.onchange=()=>set('muezzin',s.value);
+ btn(get('azanOn',false)?'🔔 الأذان شغال':'🔕 تشغيل الأذان',()=>{set('azanOn',!get('azanOn',false));try{Notification.requestPermission()}catch{}go('more')},'',c);
+ btn('▶ تجربة',playAzan,'light',c);btn('⏹',()=>azan.pause(),'light',c);
+ $('app').prepend(c)};
+let told='';
+setInterval(async()=>{if(!get('azanOn',false))return;try{
+ const t=await times(),now=new Date();
+ for(const p of ['Fajr','Dhuhr','Asr','Maghrib','Isha']){
+  const [h,mn]=t[p].split(':'),diff=Math.ceil((new Date().setHours(h,mn,0,0)-now)/6e4),key=now.toDateString()+p+diff;
+  if(told===key)continue;
+  if(diff===5){told=key;toast('باقي ٥ دقايق على صلاة '+PR[p])}
+  if(diff===0){told=key;playAzan()}
+ }}catch{}},15000);
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
+<script>
+/* أثر: تبديل الفيديو والإعجاب والحفظ والأذان */
+(()=>{
+let sb=null;
+const f0=window.fetch.bind(window);
+window.fetch=(u,o)=>{const h=o?.headers;if(h?.apikey&&h.Authorization)sb={base:new URL(u).origin,key:h.apikey,token:h.Authorization.slice(7)};return f0(u,o)};
+const head=()=>({apikey:sb.key,Authorization:'Bearer '+sb.token});
+const db=async(mode,fn)=>{const d=await new Promise((ok,no)=>{const r=indexedDB.open('athar',1);r.onsuccess=()=>ok(r.result);r.onerror=no});
+ return new Promise((ok,no)=>{const t=d.transaction('m',mode),q=fn(t.objectStore('m'));t.oncomplete=()=>ok(q.result);t.onerror=no})};
+
+/* تبديل الفيديو */
+async function swap(src,i,file){
+ if(src.startsWith('blob:')){
+  const all=await db('readonly',s=>s.getAll()),ids=await db('readonly',s=>s.getAllKeys()),n=all.length-1-i;
+  return db('readwrite',s=>s.put({...all[n],file,type:file.type,moved:false},ids[n]));
+ }
+ if(!sb||sb.token===sb.key)throw 'سجل دخول بالإيميل الأول';
+ const name=Date.now()+'.'+file.name.split('.').pop(),path=sb.base+'/storage/v1/object/';
+ let r=await f0(path+'lessons/'+name,{method:'POST',headers:{...head(),'Content-Type':file.type},body:file});
+ if(!r.ok)throw 'فشل الرفع';
+ r=await f0(sb.base+'/rest/v1/lessons?url=eq.'+encodeURIComponent(src),{method:'PATCH',headers:{...head(),'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({url:path+'public/lessons/'+name,type:file.type})});
+ if(!r.ok||!(await r.json()).length)throw 'فشل التبديل';
+ f0(path+'lessons/'+src.split('/').pop(),{method:'DELETE',headers:head()});
+}
+
+/* حفظ بعلامة أثر */
+const mark=(x,w,h)=>{const s=Math.max(20,w/16);x.font=`bold ${s}px Cairo,sans-serif`;x.fillStyle='#ffffffcc';x.shadowColor='#000';x.shadowBlur=6;x.textAlign='left';x.fillText('أثر 🌿',s/2,h-s/2);x.shadowBlur=0};
+function saver(m,parent){
+ let el_=null,out=null;
+ const b=btn('⬇️ حفظ',()=>{
+  if(out)return navigator.share({files:[out]}).then(()=>{},()=>{});
+  if(el_)return el_.tagName==='IMG'?photo():record();
+  load_();
+ },'light',parent);
+ const done=(blob,ext)=>{out=new File([blob],'athar.'+ext,{type:blob.type});b.textContent='✅ دوس للحفظ'};
+ async function load_(){b.textContent='⏳ بيتحمل...';
+  try{const blob=await (await f0(m.src.split('#')[0])).blob(),img=m.tagName==='IMG';
+   const e=document.createElement(img?'img':'video');e.src=URL.createObjectURL(blob);e.playsInline=true;e.raw=blob;
+   await new Promise((ok,no)=>{e[img?'onload':'onloadedmetadata']=ok;e.onerror=no;e.load?.()});
+   el_=e;b.textContent='🎬 دوس لإضافة علامة أثر';
+  }catch{b.textContent='⬇️ حفظ';toast('التحميل فشل')}}
+ function photo(){const c=document.createElement('canvas');c.width=el_.naturalWidth;c.height=el_.naturalHeight;const x=c.getContext('2d');x.drawImage(el_,0,0);mark(x,c.width,c.height);c.toBlob(v=>done(v,'jpg'),'image/jpeg',.95)}
+ function record(){
+  const v=el_;el_=null;
+  try{
+   const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d');
+   const a=new AudioContext(),dest=a.createMediaStreamDestination();a.createMediaElementSource(v).connect(dest);a.resume();
+   const stream=c.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   const type=MediaRecorder.isTypeSupported('video/mp4')?'video/mp4':'video/webm';
+   const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:4e6}),parts=[];
+   rec.ondataavailable=e=>parts.push(e.data);
+   rec.onstop=()=>{a.close();done(new Blob(parts,{type}),type.split('/')[1])};
+   const draw=()=>{x.drawImage(v,0,0,c.width,c.height);mark(x,c.width,c.height);b.textContent='🎬 '+Math.round(v.currentTime/v.duration*100||0)+'%';if(!v.ended)requestAnimationFrame(draw)};
+   v.onended=()=>rec.stop();
+   v.play().then(()=>{rec.start();draw()}).catch(()=>done(v.raw,'mp4'));
+  }catch{done(v.raw,'mp4');toast('الجهاز مش بيدعم العلامة، هيتحفظ من غيرها')}
+ }
+}
+
+/* قلب ولايك */
+async function reacts(src,parent){
+ const id=src.split('/').pop(),counts={};
+ if(sb)try{(await (await f0(sb.base+'/rest/v1/reactions?url=eq.'+id,{headers:head()})).json()).forEach(r=>counts[r.kind]=r.n)}catch{}
+ [['heart','❤️'],['like','👍']].forEach(([k,icon])=>{const key='r_'+k+id;
+  const b=btn('',async()=>{const on=!get(key,false);set(key,on);counts[k]=Math.max(0,(counts[k]||0)+(on?1:-1));paint();
+   if(sb)f0(sb.base+'/rest/v1/rpc/react',{method:'POST',headers:{...head(),'Content-Type':'application/json'},body:JSON.stringify({u:id,k,d:on?1:-1})}).catch(()=>{})},'',parent);
+  const paint=()=>{b.textContent=icon+' '+(counts[k]||(get(key,false)?1:0));b.className=get(key,false)?'gold':'light'};paint()});
+}
+
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ [...$('app').querySelectorAll('.card')].filter(c=>c.querySelector('video,img')).forEach((c,i)=>{
+  const m=c.querySelector('video,img'),src=m.src.split('#')[0],row=el('div','','row',c);
+  saver(m,row);if(src.startsWith('http'))reacts(src,row);
+  if(!unlocked)return;
+  const pick=el('input','','',c);pick.type='file';pick.accept='video/*,image/*';pick.hidden=true;
+  const sw=btn('🔁 تبديل الفيديو',()=>pick.click(),'light',c);
+  pick.onchange=async()=>{const file=pick.files[0];if(!file)return;sw.textContent='جاري التبديل...';
+   try{await swap(src,i,file);toast('تم التبديل');go('lessons')}
+   catch(e){sw.textContent='🔁 تبديل الفيديو';toast(typeof e==='string'?e:'فشل التبديل')}};
+ });
+};
+
+/* الأذان */
+const M={'adhan1.mp3':'الشيخ محمد رفعت','adhan2.mp3':'الشيخ المنشاوي','adhan3.mp3':'الشيخ الحصري','adhan4.mp3':'مؤذن آخر'};
+const azan=new Audio();
+const playAzan=()=>{azan.src=get('muezzin','adhan1.mp3');azan.play().catch(()=>toast('ملف الأذان مش موجود أو محتاج تضغط تجربة'))};
+const oldMore=V.more;
+V.more=()=>{oldMore();const c=card('🕌 الأذان'),s=el('select','','',c);
+ Object.entries(M).forEach(([k,n])=>s.add(new Option(n,k)));s.value=get('muezzin','adhan1.mp3');s.onchange=()=>set('muezzin',s.value);
+ btn(get('azanOn',false)?'🔔 الأذان شغال':'🔕 تشغيل الأذان',()=>{set('azanOn',!get('azanOn',false));try{Notification.requestPermission()}catch{}go('more')},'',c);
+ btn('▶ تجربة',playAzan,'light',c);btn('⏹',()=>azan.pause(),'light',c);
+ $('app').prepend(c)};
+let told='';
+setInterval(async()=>{if(!get('azanOn',false))return;try{
+ const t=await times(),now=new Date();
+ for(const p of ['Fajr','Dhuhr','Asr','Maghrib','Isha']){
+  const [h,mn]=t[p].split(':'),diff=Math.ceil((new Date().setHours(h,mn,0,0)-now)/6e4),key=now.toDateString()+p+diff;
+  if(told===key)continue;
+  if(diff===5){told=key;toast('باقي ٥ دقايق على صلاة '+PR[p])}
+  if(diff===0){told=key;playAzan()}
+ }}catch{}},15000);
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
