@@ -1914,5 +1914,92 @@ const v=get('view',null);
 if(v&&['lessons','steps','zikr'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: إصلاح أذكار الصباح والمساء + مشاركة وحفظ الفيديو */
+(()=>{
+/* إصلاح الأذكار */
+const oldSteps=V.steps;
+V.steps=x=>oldSteps({title:x.title,list:x.list.map(z=>z.t===undefined?{...z,t:''}:z)});
+
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+async function getFile(url,img,progress){
+ const store=url.startsWith('http')&&window.caches?await caches.open('athar-media'):null;
+ let r=store&&await store.match(url),data;
+ if(r)data=await r.blob();
+ else{
+  r=await fetch(url);if(!r.ok)throw 0;
+  const total=+r.headers.get('content-length'),reader=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;
+   parts.push(value);got+=value.length;
+   progress(total?Math.min(100,Math.round(got/total*100))+'%':(got/1048576).toFixed(1)+' ميجا')}
+  data=new Blob(parts,{type:r.headers.get('content-type')||''});
+  store&&store.put(url,new Response(data,{headers:{'Content-Type':data.type}})).catch(()=>{});
+ }
+ return new File([data],img?'athar.jpg':'athar.mp4',{type:img?data.type||'image/jpeg':'video/mp4'});
+}
+
+function setup(c){
+ const m=c.querySelector('video,img'),row=c.querySelector('.row');
+ if(!row||c.dataset.ready)return;
+ c.dataset.ready='1';
+ [...row.querySelectorAll('button')].filter(b=>/مشاركة|حفظ/.test(b.textContent)).forEach(b=>b.remove());
+ const text=[c.querySelector('h3')?.textContent,c.querySelector(':scope > p')?.textContent].filter(Boolean).join('\n');
+ const frame=c.querySelector('iframe');
+ const url=m?m.src.split('#')[0]:frame?'https://youtu.be/'+frame.src.split('/embed/')[1]:'';
+ if(!url)return;
+
+ if(url.startsWith('http'))btn('🔗 مشاركة الرابط',async()=>{
+  try{await navigator.share({text,url})}
+  catch(e){if(e.name!=='AbortError'){navigator.clipboard?.writeText(url);toast('تم نسخ الرابط')}}
+ },'light',row);
+ if(!m)return; /* يوتيوب: رابط بس */
+
+ const img=m.tagName==='IMG';let file=null,job=null;
+
+ function button(label,cls,action){
+  const b=btn(label,async()=>{
+   if(!file){
+    if(job)return toast('لسه بيحمل');
+    try{job=getFile(url,img,p=>b.textContent='⏳ '+p);file=await job}
+    catch{job=null;b.textContent=label;return toast('التحميل فشل، اتأكد من النت')}
+   }
+   b.textContent=label;
+   await action(b);
+  },cls,row);
+ }
+ async function send(b){
+  if(!navigator.canShare?.({files:[file]}))return toast('المتصفح ده مش بيدعم مشاركة الملف');
+  try{await navigator.share({files:[file]})}
+  catch(e){if(e.name==='NotAllowedError'){b.textContent='✅ جاهز، دوس للإرسال'}}
+ }
+ button(img?'📤 مشاركة الصورة':'🎬 مشاركة الفيديو','gold',send);
+ button('⬇️ حفظ','light',async b=>{
+  if(ios&&navigator.canShare?.({files:[file]})){
+   toast(img?'اختار «حفظ الصورة»':'اختار «حفظ الفيديو»');
+   return send(b);
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=Date.now()+'-'+file.name;
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  b.textContent='✅ نزل في التنزيلات';
+ });
+
+ /* لو اتحمل قبل كده يبقى جاهز من أول ضغطة */
+ (async()=>{
+  if(url.startsWith('blob:')||(window.caches&&await (await caches.open('athar-media')).match(url)))
+   file=await getFile(url,img,()=>{});
+ })().catch(()=>{});
+}
+
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ [...$('app').querySelectorAll('.card')].filter(c=>c.querySelector(':scope > video, :scope > img, :scope > iframe')).forEach(setup);
+};
+
+const v=get('view',null);
+if(v&&['lessons','steps','zikr'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
