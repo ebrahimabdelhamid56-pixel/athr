@@ -1289,5 +1289,42 @@ V.lessons=async()=>{await oldLessons();
 const last=get('view',null)?.v;go('home');if(V[last]&&last!=='admin'&&last!=='home')go(last);
 })();
 </script>
+<script>
+/* أثر: مشاركة الفيديو نفسه */
+(()=>{
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ $('app').querySelectorAll('button').forEach(b=>{if(b.textContent.includes('مشاركة على الحالة'))b.textContent='📤 مشاركة'})};
+
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ [...$('app').querySelectorAll('.card')].filter(c=>c.querySelector('video,img')).forEach(c=>{
+  [...c.querySelectorAll('button')].filter(b=>/مشاركة|جاهز|التجهيز/.test(b.textContent)).forEach(b=>b.remove());
+  let file=null,busy=false;
+  const b=btn('⏳ بيتجهز...',()=>{
+   if(!file)return prep();
+   const text=[c.querySelector('h3')?.textContent,c.querySelector('p')?.textContent].filter(Boolean).join('\n');
+   navigator.clipboard?.writeText(text).catch(()=>{});
+   if(!navigator.canShare?.({files:[file]}))return toast('الجهاز مش بيقبل مشاركة الملف ده');
+   navigator.share({files:[file],text}).catch(()=>{});
+  },'gold',c);
+  async function prep(){
+   if(file||busy)return;busy=true;b.textContent='⏳ بيتجهز...';
+   try{const m=c.querySelector('video,img'),url=m.src.split('#')[0],img=m.tagName==='IMG';
+    const store=url.startsWith('http')&&window.caches?await caches.open('athar-media'):null;
+    let r=store&&await store.match(url);
+    if(!r){r=await fetch(url,{cache:'no-store'});if(!r.ok)throw 0;store&&store.put(url,r.clone()).catch(()=>{})}
+    const data=await r.blob();
+    file=new File([data],img?'athar.jpg':'athar.mp4',{type:img?data.type:'video/mp4'});
+    b.textContent='📤 مشاركة';
+   }catch{b.textContent='🔄 حاول تاني'}
+   busy=false;
+  }
+  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();prep()}}).observe(c);
+ });
+};
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
