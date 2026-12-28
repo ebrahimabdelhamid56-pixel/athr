@@ -1215,5 +1215,78 @@ V.home=()=>{oldHome();const b=btn('🔄 تحديث التطبيق',()=>update(b)
 const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
 })();
 </script>
+<script>
+/* أثر: ترتيب المزيد وتغيير الآية وجودة المشاركة */
+(()=>{
+document.getElementById('splash')?.remove();
+function shareImage(title,text){
+ const c=document.createElement('canvas');c.width=2160;c.height=3840;const x=c.getContext('2d');x.scale(2,2);
+ x.fillStyle='#1F5A45';x.fillRect(0,0,1080,1920);x.strokeStyle='#C8A24A';x.lineWidth=8;x.strokeRect(45,45,990,1830);
+ x.textAlign='center';x.direction='rtl';
+ let size=64,lines;
+ do{size-=2;x.font=`${size}px "Amiri Quran",Amiri,serif`;lines=[''];
+  text.split(/\s+/).forEach(w=>{const t=(lines.at(-1)+' '+w).trim();x.measureText(t).width<920?lines[lines.length-1]=t:lines.push(w)});
+ }while(lines.length*size*2>1400&&size>26);
+ x.fillStyle='#fff';lines.forEach((l,i)=>x.fillText(l,540,960-lines.length*size+i*size*2+size));
+ x.fillStyle='#f3d68a';x.font='bold 60px Cairo,sans-serif';x.fillText(title,540,200);x.fillText('أثر 🌿',540,1800);
+ const bin=atob(c.toDataURL('image/jpeg',.95).split(',')[1]);
+ const file=new File([Uint8Array.from(bin,a=>a.charCodeAt(0))],'athar.jpg',{type:'image/jpeg'});
+ if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});else toast('المشاركة مش مدعومة هنا');
+}
+const find=t=>[...$('app').querySelectorAll('.card')].find(c=>c.querySelector('h3')?.textContent.includes(t));
+
+let moved=[];
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ /* ننقل بدون إنترنت والتحديث للمزيد */
+ moved=[find('بدون إنترنت'),[...$('app').querySelectorAll('button')].find(b=>b.textContent.includes('تحديث التطبيق'))].filter(Boolean);
+ moved.forEach(n=>n.remove());
+
+ const had=find('حديث اليوم');
+ if(had){[...had.querySelectorAll('button')].filter(b=>b.textContent.includes('مشاركة')).forEach(b=>b.remove());
+  btn('📤 مشاركة على الحالة',()=>shareImage('حديث اليوم',had.querySelector('p').textContent),'gold',had)}
+
+ find('آية اليوم')?.remove();
+ const c=card('📖 آية اليوم'),p=el('p','جاري التحميل...','ayah',c),s=el('small','','',c);
+ had&&had.before(c);
+ const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+ let ready=false;
+ const show=async()=>{ready=false;try{
+  const o=get('aoff',{}),list=await load(Q+'surah');
+  let n=(day+(o.day===day?o.n*97:0))%6236+1,i=0;
+  while(n>list[i].numberOfAyahs)n-=list[i++].numberOfAyahs;
+  p.textContent=(await load(Q+`ayah/${i+1}:${n}/quran-uthmani`)).text;
+  s.textContent=`${list[i].name} — آية ${n}`;ready=true;
+ }catch{p.textContent='الآية محتاجة إنترنت أول مرة.'}};
+ btn('🔄 تغيير',()=>{const o=get('aoff',{});set('aoff',{day,n:(o.day===day?o.n:0)+1});show()},'light',c);
+ btn('📤 مشاركة على الحالة',()=>{if(ready)shareImage('آية اليوم',`﴿${p.textContent}﴾ ${s.textContent}`)},'gold',c);
+ show();
+};
+
+const oldMore=V.more;
+V.more=()=>{oldMore();const u=find('صدقة جارية');if(u)u.after(...moved)};
+
+/* الفيديو يتجهز من قبل ما تدوس */
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ [...$('app').querySelectorAll('.card')].filter(c=>c.querySelector('video,img')).forEach(card_=>{
+  [...card_.querySelectorAll('button')].filter(b=>/مشاركة|جاهز|التجهيز/.test(b.textContent)).forEach(b=>b.remove());
+  let file=null,busy=false;
+  const prep=async()=>{if(file||busy)return;busy=true;
+   try{const m=card_.querySelector('video,img'),b=await (await fetch(m.src.split('#')[0])).blob(),img=m.tagName==='IMG';
+    file=new File([b],img?'athar.jpg':'athar.mp4',{type:img?b.type:'video/mp4'})}catch{}
+   busy=false};
+  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();setTimeout(prep,600)}}).observe(card_);
+  btn('📤 مشاركة',()=>{
+   if(file&&navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
+   const src=card_.querySelector('video,img').src;
+   if(src.startsWith('http'))return navigator.share({url:src.split('#')[0]}).catch(()=>{});
+   prep();toast('ثانية ودوس تاني');
+  },'gold',card_);
+ });
+};
+const last=get('view',null)?.v;go('home');if(V[last]&&last!=='admin'&&last!=='home')go(last);
+})();
+</script>
 </body>
 </html>
