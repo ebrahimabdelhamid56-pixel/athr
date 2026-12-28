@@ -1105,5 +1105,91 @@ if(s&&s.v!=='admin'&&V[s.v]&&Date.now()-s.t<6*36e5){
 }
 })();
 </script>
+<script>
+/* أثر: آية اليوم والمشاركة وتعديل الوصف */
+(()=>{
+/* نعرف بيانات Supabase ودخول المدير من الطلبات نفسها */
+let sb=null;
+const oldFetch=window.fetch.bind(window);
+window.fetch=(u,o)=>{const h=o?.headers;
+ if(h?.apikey&&h.Authorization)sb={base:new URL(u).origin,key:h.apikey,token:h.Authorization.slice(7)};
+ return oldFetch(u,o)};
+
+/* صورة للحالة */
+function shareText(title,text){
+ const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
+ x.fillStyle='#1F5A45';x.fillRect(0,0,1080,1920);x.strokeStyle='#C8A24A';x.lineWidth=8;x.strokeRect(45,45,990,1830);
+ x.textAlign='center';x.direction='rtl';
+ let size=60,lines;
+ do{size-=2;x.font=`${size}px "Amiri Quran",Amiri,serif`;lines=[''];
+  text.split(/\s+/).forEach(w=>{const t=(lines.at(-1)+' '+w).trim();x.measureText(t).width<900?lines[lines.length-1]=t:lines.push(w)});
+ }while(lines.length*size*2>1400&&size>24);
+ const top=960-lines.length*size;
+ x.fillStyle='#fff';lines.forEach((l,i)=>x.fillText(l,540,top+i*size*2+size));
+ x.fillStyle='#f3d68a';x.font='bold 60px Cairo,sans-serif';x.fillText(title,540,200);x.fillText('أثر 🌿',540,1800);
+ const bin=atob(c.toDataURL('image/png').split(',')[1]);
+ const file=new File([Uint8Array.from(bin,a=>a.charCodeAt(0))],'athar.png',{type:'image/png'});
+ if(navigator.canShare?.({files:[file]}))navigator.share({files:[file]}).catch(()=>{});
+ else open('https://wa.me/?text='+encodeURIComponent(title+'\n'+text));
+}
+
+/* آية اليوم ومشاركة الحديث */
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const had=[...$('app').querySelectorAll('.card')].find(c=>c.querySelector('h3')?.textContent.includes('حديث اليوم'));
+ if(had)btn('📤 مشاركة على الحالة',()=>{const t=had.querySelector('p').textContent;if(t.startsWith('جاري'))return;shareText('حديث اليوم',t+' ('+had.querySelector('small').textContent+')')},'gold',had);
+ const c=card('📖 آية اليوم'),p=el('p','جاري التحميل...','ayah',c),s=el('small','','',c);
+ had?had.before(c):$('app').append(c);
+ (async()=>{try{
+  let n=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%6236+1,i=0;
+  const list=await load(Q+'surah');while(n>list[i].numberOfAyahs)n-=list[i++].numberOfAyahs;
+  const a=await load(Q+`ayah/${i+1}:${n}/quran-uthmani`);
+  p.textContent=a.text;s.textContent=`${list[i].name} — آية ${n}`;
+  btn('📤 مشاركة على الحالة',()=>shareText('آية اليوم',`﴿${a.text}﴾ ${s.textContent}`),'gold item',c);
+ }catch{p.textContent='الآية محتاجة إنترنت أول مرة.'}})();
+};
+
+/* مشاركة الفيديو وتعديل الاسم والوصف */
+const store=async(mode,fn)=>{const db=await new Promise((ok,no)=>{const r=indexedDB.open('athar',1);r.onupgradeneeded=()=>r.result.createObjectStore('m',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=no});
+ return new Promise((ok,no)=>{const t=db.transaction('m',mode),q=fn(t.objectStore('m'));t.oncomplete=()=>ok(q.result);t.onerror=no})};
+const oldLessons=V.lessons;
+V.lessons=async()=>{await oldLessons();
+ const cards=[...$('app').querySelectorAll('.card')].filter(c=>c.querySelector('video,img'));
+ cards.forEach((c,i)=>{
+  [...c.querySelectorAll('button')].filter(b=>/تعديل|مشاركة/.test(b.textContent)).forEach(b=>b.remove());
+  let file=null;
+  const share=btn('📤 مشاركة',async()=>{const m=c.querySelector('video,img');
+   if(file)return navigator.share({files:[file]}).catch(()=>{});
+   share.textContent='جاري التجهيز...';
+   try{const b=await (await oldFetch(m.src.split('#')[0])).blob(),img=m.tagName==='IMG';
+    file=new File([b],img?'athar.jpg':'athar.mp4',{type:img?b.type:'video/mp4'});
+    if(!navigator.canShare?.({files:[file]}))throw 0;
+    share.textContent='✅ جاهز، دوس للمشاركة';
+   }catch{file=null;share.textContent='📤 مشاركة';toast('مش قادر أشارك الملف من الجهاز ده')}
+  },'gold',c);
+  if(!unlocked)return;
+  btn('✏️ تعديل',()=>{if(c.querySelector('.edit'))return;
+   const m=c.querySelector('video,img'),h=c.querySelector('h3'),p=c.querySelector('p:not(.edit p)');
+   const f=el('div','','edit',c),t=el('input','','',f),d=el('input','','',f);
+   t.value=h.textContent;t.placeholder='اسم الشيخ أو الدرس';d.value=p?.textContent||'';d.placeholder='الوصف';
+   btn('حفظ التعديل',async()=>{const title=t.value.trim(),descr=d.value.trim();if(!title)return toast('اكتب الاسم');
+    try{
+     if(m.src.startsWith('blob:')){
+      const items=await store('readonly',s=>s.getAll()),ids=await store('readonly',s=>s.getAllKeys()),n=items.length-1-i;
+      await store('readwrite',s=>s.put({...items[n],title,descr},ids[n]));
+     }else{
+      if(!sb||sb.token===sb.key)return toast('سجل دخول بالإيميل والباسورد الأول');
+      const r=await oldFetch(sb.base+'/rest/v1/lessons?url=eq.'+encodeURIComponent(m.src.split('#')[0]),{method:'PATCH',headers:{apikey:sb.key,Authorization:'Bearer '+sb.token,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({title,descr})});
+      if(!r.ok||!(await r.json()).length)throw 0;
+     }
+     toast('تم التعديل');go('lessons');
+    }catch{toast('فشل التعديل')}
+   },'item',f);
+  },'light',c);
+ });
+};
+const last=get('view',null)?.v;go(V[last]&&last!=='admin'?last:'home');
+})();
+</script>
 </body>
 </html>
