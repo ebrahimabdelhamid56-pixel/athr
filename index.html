@@ -3026,5 +3026,93 @@ V.page=async p=>{const done=oldPage(p);rename();await done;rename()};
 if($('app').querySelector('.mushaf'))go('page',get('readPage',1));
 })();
 </script>
+<script>
+/* أثر: التحديث والطقس وتثبيت التطبيق */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+.wx{background:#ffffff1f;border-radius:16px;padding:10px;margin:10px 0;display:flex;justify-content:space-around;align-items:center}
+.wx i{font-size:38px;font-style:normal;animation:float 3s ease-in-out infinite}
+.upx{position:fixed;inset:0;z-index:200;background:linear-gradient(160deg,#143d2f,#347b5c);color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;animation:fadein .4s}
+.spin{width:110px;height:110px;border-radius:50%;border:8px solid #ffffff30;border-top-color:#C8A24A;animation:turn .9s linear infinite}
+.tick{font-size:80px;animation:bounce .6s}
+.step{display:flex;gap:10px;align-items:center;margin:8px 0;animation:up .5s ease both}
+.step b{flex:0 0 32px;height:32px;border-radius:50%;background:var(--gold);color:#222;display:grid;place-content:center}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes fadein{from{opacity:0}}
+@keyframes bounce{0%{transform:scale(0)}70%{transform:scale(1.25)}}
+</style>`);
+
+/* التحديث */
+const overlay=()=>{const o=el('div','','upx',document.body);return{o,icon:el('div','','spin',o),text:el('h2','','',o)}};
+async function update(){
+ if(!navigator.onLine)return toast('افتح النت الأول');
+ const u=overlay();u.text.textContent='جاري تحديث أثر...';
+ try{
+  const r=await fetch('index.html?v='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-'}});
+  const html=await r.text();
+  if(!r.ok||!html.includes('</html>'))throw 0;
+  for(const n of (await caches.keys()).filter(n=>n.startsWith('athar-v'))){
+   const c=await caches.open(n);
+   for(const k of ['./','index.html',location.pathname])await c.put(k,new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+  }
+  set('justUpdated',true);
+  setTimeout(()=>location.replace(location.pathname+'?u='+Date.now()),900);
+ }catch{u.o.remove();toast('التحديث فشل، جرّب تاني')}
+}
+if(get('justUpdated',false)){set('justUpdated',false);
+ const u=overlay();u.icon.className='tick';u.icon.textContent='✅';u.text.textContent='تم التحديث';
+ setTimeout(()=>u.o.remove(),1500)}
+
+/* الطقس */
+const sky=c=>c===0?['☀️','صافي']:c<4?['⛅','غيوم']:c<50?['🌫️','شبورة']:c<70||(c>79&&c<83)?['🌧️','مطر']:c<80?['❄️','ثلج']:['⛈️','عواصف'];
+async function weather(box){
+ let d=get('wx',null);
+ try{const [a,b]=place();
+  d=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${a}&longitude=${b}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto`)).json();
+  if(d.current)set('wx',d)}catch{}
+ if(!d?.current||!box.isConnected)return box.remove();
+ const [icon,name]=sky(d.current.weather_code);
+ el('i',icon,'',box);el('b',Math.round(d.current.temperature_2m)+'° '+name,'',box);
+ el('small',`العظمى ${Math.round(d.daily.temperature_2m_max[0])}° · الصغرى ${Math.round(d.daily.temperature_2m_min[0])}°`,'',box);
+}
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const hero=$('app').querySelector('.hero');if(!hero)return;
+ const box=document.createElement('div');box.className='wx';
+ hero.querySelector('.times').before(box);weather(box);
+};
+
+/* تثبيت التطبيق */
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let prompt_=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e});
+const STEPS={
+ '🍎 خطوات الآيفون':['افتح الرابط من متصفح Safari','دوس زر المشاركة ⬆️','اختار «إضافة إلى الشاشة الرئيسية»','دوس «إضافة»'],
+ '🤖 خطوات الأندرويد':['افتح الرابط من متصفح Chrome','دوس الثلاث نقط ⋮ فوق','اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»','دوس «تثبيت»']};
+function guide(){
+ const c=card('📲 تثبيت التطبيق');c.id='guide';
+ if(!ios&&!installed)btn('⬇️ ثبّت دلوقتي',()=>prompt_?prompt_.prompt():toast('اتبع الخطوات اللي تحت'),'gold item',c);
+ const list=Object.entries(STEPS);if(!ios)list.reverse();
+ list.forEach(([title,steps])=>{el('h3',title,'',c);steps.forEach((s,i)=>{const r=el('div','','step',c);r.style.animationDelay=i*.15+'s';el('b',i+1,'',r);el('span',s,'',r)})});
+}
+const oldMore=V.more;
+V.more=a=>{oldMore(a);
+ [...$('app').querySelectorAll('button')].filter(b=>b.textContent.includes('تحديث التطبيق')).forEach(b=>b.remove());
+ btn('🔄 تحديث التطبيق',update,'gold item');guide();
+};
+
+/* رسالة أول مرة بس */
+if(!installed&&!get('askedInstall',false))setTimeout(()=>{
+ document.querySelectorAll('.modal').forEach(m=>{if(m.textContent.includes('شاشتك الرئيسية'))m.remove()});
+ set('askedInstall',true);set('installSeen',true);
+ const m=el('div','','modal',document.body),c=el('div','','card',m);c.style.textAlign='center';
+ el('div','📲','tick',c);el('h3','ثبّت تطبيق «أثر»','',c);el('p','عشان يفتح من الشاشة الرئيسية على طول.','',c);
+ btn('ثبّت التطبيق',()=>{m.remove();go('more');setTimeout(()=>$('guide')?.scrollIntoView({behavior:'smooth'}),500)},'gold item',c);
+ btn('ادخل على طول',()=>m.remove(),'light item',c);
+},2700);
+
+const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
+})();
+</script>
 </body>
 </html>
