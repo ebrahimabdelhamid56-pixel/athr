@@ -2679,5 +2679,117 @@ const v=get('view',null);
 if(v&&['babs','riyad'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: آية الكرسي والمعوذات وذكر القبلة وترتيب المصحف */
+(()=>{
+/* آية الكرسي والإخلاص والمعوذتين في أول الصباح والمساء */
+const oldLoad=load;
+load=async(u,k)=>{
+ const d=await oldLoad(u,k);
+ if(!u.includes('azkar.json'))return d;
+ try{
+  const items=[{content:(await oldLoad(Q+'ayah/2:255/quran-uthmani','k255')).text,count:1,description:'آية الكرسي'}];
+  for(const [n,name] of [[112,'الإخلاص'],[113,'الفلق'],[114,'الناس']]){
+   const s=await oldLoad(Q+`surah/${n}/quran-uthmani`,'q'+n);
+   items.push({content:s.ayahs.map(a=>a.text+' ﴿'+a.numberInSurah+'﴾').join(' '),count:3,description:'سورة '+name});
+  }
+  const copy={...d};
+  for(const t of ['أذكار الصباح','أذكار المساء'])
+   copy[t]=[...items,...d[t].flat().filter(z=>!/كرسيه|قل هو الله احد|برب الفلق|برب الناس/.test(plain(z.content||'')))];
+  return copy;
+ }catch{return d}
+};
+
+/* ذكر بداية الصلاة لما تبقى على القبلة */
+new MutationObserver(()=>{
+ const info=[...$('app').querySelectorAll('p')].find(p=>p.textContent.startsWith('✅ أنت باتجاه'));
+ const old=$('pray');
+ if(!info)return old?.remove();
+ if(old)return;
+ const c=document.createElement('div');c.id='pray';c.className='card';info.after(c);
+ el('p','✅ أنت على القبلة. كبّر: الله أكبر','',c);
+ el('p','سبحانك اللهم وبحمدك، وتبارك اسمك، وتعالى جدك، ولا إله غيرك','ayah',c);
+ el('small','دعاء الاستفتاح، بعد تكبيرة الإحرام','',c);
+ navigator.vibrate?.(200);
+}).observe($('app'),{childList:true,subtree:true,characterData:true});
+
+/* المصحف: الصفحة أولًا، ومن غير تقليب بالإيد */
+const oldPage=V.page;
+V.page=async p=>{
+ const tidy=()=>{const app=$('app'),box=app.querySelector('.mushaf');if(!box)return;
+  box.ontouchstart=box.ontouchend=null;
+  const bar=[...app.querySelectorAll(':scope > .row')].find(r=>r.textContent.includes('حفظ'));
+  [app.querySelector(':scope > select'),bar,app.querySelector(':scope > input[type=number]'),
+   [...app.querySelectorAll(':scope > button')].find(b=>b.textContent.includes('تشغيل الصفحة'))].forEach(n=>n&&app.append(n))};
+ const done=oldPage(p);tidy();await done;tidy();
+};
+
+/* الصفحات الداخلية تفتح على المحتوى على طول */
+const oldGo=go;
+go=(v,a,...r)=>{
+ if(v==='page'){a=a||get('readPage',1);set('readPage',a)}
+ oldGo(v,a,...r);
+ document.querySelector('header').style.display=TABS[v]?'':'none';
+ if(TABS[v]||a!==undefined)set('spot',{v,a});
+};
+const s=get('spot',null);
+go(s&&V[s.v]&&s.v!=='admin'?s.v:'home',s?.a??undefined);
+})();
+</script>
+<script>
+/* أثر: ذكر أصبحنا وأمسينا والذكر بملء الشاشة */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+body.dhikr{margin:0;overflow:hidden}
+body.dhikr header,body.dhikr nav{display:none!important}
+body.dhikr #app{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+body.dhikr #app>*{flex-shrink:0}
+body.dhikr #app h2{margin:2px;text-align:center;font-size:19px}
+body.dhikr #app>.dbox{flex:1;display:flex;flex-direction:column;min-height:0;text-align:center}
+body.dhikr .dbox>.card{flex:1;min-height:0;overflow:auto;margin:6px 0;animation:none}
+body.dhikr .dbox>p{margin:0}
+body.dhikr .circle{width:84px;height:84px;margin:6px auto;flex-shrink:0}
+body.dhikr .acts{display:flex;gap:6px}
+body.dhikr .acts button{flex:1;margin:0;text-align:center;padding:13px 6px}
+body.dhikr .acts .item{flex:2;order:1}
+</style>`);
+
+/* الذكر الناقص */
+const full=(a,b,c,d,e)=>`${a} و${b} الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير، رب أسألك خير ما في ${c} وخير ما ${d}، وأعوذ بك من شر ما في ${c} وشر ما ${d}، رب أعوذ بك من الكسل وسوء الكبر، رب أعوذ بك من عذاب في النار وعذاب في القبر`;
+const ADD={'أذكار الصباح':full('أصبحنا','أصبح','هذا اليوم','بعده'),'أذكار المساء':full('أمسينا','أمسى','هذه الليلة','بعدها')};
+const oldLoad=load;
+load=async(u,k)=>{
+ const d=await oldLoad(u,k);
+ if(!u.includes('azkar.json'))return d;
+ const copy={...d};
+ for(const t in ADD){
+  const list=d[t].flat().filter(z=>!/^(اصبحنا واصبح|امسينا وامسي|أمسينا وأمسى)/.test(plain(z.content||'').replace(/ى/g,'ي').replace(/^["' ]+/,'')));
+  list.splice(4,0,{content:ADD[t],count:1,description:'رواه مسلم'});
+  copy[t]=list;
+ }
+ return copy;
+};
+
+/* ملء الشاشة */
+function fit(){
+ const c=$('app').querySelector('.dbox>.card'),p=c?.querySelector('p.zt');if(!p)return;
+ let s=28;p.style.fontSize=s+'px';p.style.lineHeight='2';
+ while(s>18&&c.scrollHeight>c.clientHeight)p.style.fontSize=(--s)+'px';
+}
+function layout(){
+ const ring=$('app').querySelector('.circle');
+ document.body.classList.toggle('dhikr',!!ring);
+ if(!ring)return;
+ const box=ring.parentElement;box.classList.add('dbox');
+ if(!box.querySelector('.acts')){
+  const btns=[...box.querySelectorAll(':scope > button')].filter(b=>b!==ring);
+  if(btns.length){const row=document.createElement('div');row.className='acts';box.append(row);btns.forEach(b=>row.append(b))}
+ }
+ requestAnimationFrame(fit);
+}
+new MutationObserver(layout).observe($('app'),{childList:true,subtree:true,characterData:true});
+layout();
+})();
+</script>
 </body>
 </html>
