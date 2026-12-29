@@ -3014,5 +3014,17 @@ V.page=async p=>{
 if($('app').querySelector('.mushaf'))go('page',get('readPage',1));
 })();
 </script>
+<script>
+/* أثر: زرار تكبير وتصغير بالكلمة */
+(()=>{
+const NAMES={'أ −':'🔍 تصغير الخط','أ +':'🔎 تكبير الخط'};
+const rename=()=>$('app').querySelectorAll('button').forEach(b=>{
+ const t=NAMES[b.textContent.trim()];if(t)b.textContent=t;
+});
+const oldPage=V.page;
+V.page=async p=>{const done=oldPage(p);rename();await done;rename()};
+if($('app').querySelector('.mushaf'))go('page',get('readPage',1));
+})();
+</script>
 </body>
 </html>
