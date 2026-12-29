@@ -2930,5 +2930,39 @@ addEventListener('load',()=>setTimeout(check,1500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 })();
 </script>
+<script>
+/* أثر: قياس الفتح + تسريع التلاوة بدون نت */
+(()=>{
+addEventListener('load',()=>setTimeout(()=>{
+ const n=performance.getEntriesByType('navigation')[0]||{},s=t=>((t||0)/1000).toFixed(1)+' ثانية';
+ const m=el('div','','modal',document.body),c=el('div','','card',m);
+ el('h3','⏱️ صوّر الشاشة دي','',c);
+ el('p','بداية الملف: '+s(n.responseStart),'',c);
+ el('p','تحميل الملف: '+s(n.responseEnd),'',c);
+ el('p','تشغيل الكود: '+s(n.domInteractive),'',c);
+ el('p','اكتمال الفتح: '+s(n.loadEventEnd),'',c);
+ btn('تمام',()=>m.remove(),'item',c);
+},500));
+
+if(!window.caches)return;
+const open=caches.open.bind(caches),BASE='https://everyayah.com/data/';
+let list=get('qkeys',null),timer;
+const save=()=>{clearTimeout(timer);timer=setTimeout(()=>set('qkeys',[...list]),1000)};
+if(list)list=new Set(list);
+caches.open=async name=>{
+ const c=await open(name);
+ if(name!=='athar-quran')return c;
+ const keys=c.keys.bind(c),put=c.put.bind(c),del=c.delete.bind(c);
+ const short=u=>String(u.url||u).replace(BASE,'');
+ c.keys=async()=>{
+  if(!list){list=new Set((await keys()).map(short));save()}
+  return [...list].map(u=>({url:BASE+u}));
+ };
+ c.put=async(u,r)=>{await put(u,r);if(list){list.add(short(u));save()}};
+ c.delete=async u=>{const ok=await del(u);if(list){list.delete(short(u));save()}return ok};
+ return c;
+};
+})();
+</script>
 </body>
 </html>
