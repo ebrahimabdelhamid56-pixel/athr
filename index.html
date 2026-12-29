@@ -2931,19 +2931,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 })();
 </script>
 <script>
-/* أثر: قياس الفتح + تسريع التلاوة بدون نت */
+/* أثر: تسريع التلاوة بدون نت */
 (()=>{
-addEventListener('load',()=>setTimeout(()=>{
- const n=performance.getEntriesByType('navigation')[0]||{},s=t=>((t||0)/1000).toFixed(1)+' ثانية';
- const m=el('div','','modal',document.body),c=el('div','','card',m);
- el('h3','⏱️ صوّر الشاشة دي','',c);
- el('p','بداية الملف: '+s(n.responseStart),'',c);
- el('p','تحميل الملف: '+s(n.responseEnd),'',c);
- el('p','تشغيل الكود: '+s(n.domInteractive),'',c);
- el('p','اكتمال الفتح: '+s(n.loadEventEnd),'',c);
- btn('تمام',()=>m.remove(),'item',c);
-},500));
-
 if(!window.caches)return;
 const open=caches.open.bind(caches),BASE='https://everyayah.com/data/';
 let list=get('qkeys',null),timer;
