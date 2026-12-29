@@ -2898,5 +2898,36 @@ V.page=async p=>{
 if($('app').querySelector('.mushaf'))go('page',get('readPage',1));
 })();
 </script>
+<script>
+/* أثر: تنبيه التحديث أول ما التطبيق يفتح */
+(()=>{
+const sig=d=>[d.querySelector('style'),...[...d.scripts].filter(s=>!s.src)].map(x=>x?.textContent||'').join('');
+let last=0;
+
+async function check(){
+ if(!navigator.onLine||Date.now()-last<10*60000||document.querySelector('.newver'))return;
+ last=Date.now();
+ try{
+  const r=await fetch('index.html?v='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-'}});
+  if(!r.ok)return;
+  const html=await r.text();
+  if(!html.includes('</html>'))return;
+  if(sig(new DOMParser().parseFromString(html,'text/html'))===sig(document))return;
+
+  const m=el('div','','modal newver',document.body),c=el('div','','card',m);c.style.textAlign='center';
+  el('h3','🎉 يوجد تحديث جديد','',c);
+  el('p','حدّث التطبيق عشان توصلك آخر الإضافات.','',c);
+  btn('🔄 حدّث دلوقتي',()=>{
+   m.remove();go('more');
+   [...$('app').querySelectorAll('button')].find(b=>b.textContent.includes('تحديث التطبيق'))?.click();
+  },'gold item',c);
+  btn('بعدين',()=>m.remove(),'light item',c);
+ }catch{}
+}
+
+addEventListener('load',()=>setTimeout(check,1500));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
+</script>
 </body>
 </html>
