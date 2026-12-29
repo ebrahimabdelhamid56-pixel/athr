@@ -2971,5 +2971,48 @@ audio.addEventListener('play',()=>{
 });
 })();
 </script>
+<script>
+/* أثر: السورة كاملة متصلة */
+(()=>{
+const WHO={'Yasser_Ad-Dussary_128kbps':'الدوسري','Alafasy_128kbps':'العفاسي','Abdul_Basit_Murattal_192kbps':'عبدالباسط','Husary_128kbps':'الحصري','Minshawy_Murattal_128kbps':'المنشاوي','MaherAlMuaiqly128kbps':'المعيقلي','Abdurrahmaan_As-Sudais_192kbps':'السديس','Saood_ash-Shuraym_128kbps':'الشريم'};
+const full=new Audio();full.controls=true;full.style.width='100%';
+const pad=n=>String(n).padStart(3,'0');
+const clean=s=>s.replace(/\s/g,'').replace(/[أإآ]/g,'ا');
+
+async function start(num,b){
+ b.textContent='⏳ استنى...';
+ try{
+  const who=clean(WHO[get('reciter','Yasser_Ad-Dussary_128kbps')]);
+  const d=await load('https://www.mp3quran.net/api/v3/reciters?language=ar');
+  const r=d.reciters.find(x=>clean(x.name).includes(who));
+  const list=r.moshaf.filter(x=>x.surah_list.split(',').includes(String(num)));
+  const m=list.find(x=>x.name.includes('مرتل'))||list[0];
+  if(!b.isConnected)return;
+  document.querySelector('.player button.light')?.click();
+  audio.pause();
+  full.src=m.server+pad(num)+'.mp3';
+  b.after(full);
+  await full.play().catch(()=>{});
+  b.textContent='🎧 شغالة: '+r.name;
+ }catch{b.textContent='🔄 حاول تاني';toast('السورة المتصلة محتاجة نت')}
+}
+
+audio.addEventListener('play',()=>full.pause());
+const oldGo=go;go=(...a)=>{full.pause();full.remove();oldGo(...a)};
+
+const oldPage=V.page;
+V.page=async p=>{
+ await oldPage(p);
+ const box=$('app').querySelector('.mushaf');if(!box)return;
+ const data=await load(Q+`page/${get('readPage',p||1)}/quran-uthmani`);
+ if(!box.isConnected)return;
+ const surahs=new Map(data.ayahs.map(a=>[a.surah.number,a.surah.name]));
+ surahs.forEach((name,num)=>{
+  const b=btn('🎧 استمع متصلة: '+name,()=>start(num,b),'gold item');
+ });
+};
+if($('app').querySelector('.mushaf'))go('page',get('readPage',1));
+})();
+</script>
 </body>
 </html>
