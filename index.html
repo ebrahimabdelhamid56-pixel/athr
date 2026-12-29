@@ -2855,7 +2855,6 @@ const nav=$('nav');
 const fix=()=>{const n=Object.keys(TABS).length;while(nav.children.length>n)nav.firstElementChild.remove()};
 new MutationObserver(fix).observe(nav,{childList:true});
 fix();
-toast('⏱ الفتح: '+(performance.now()/1000).toFixed(1)+' ثانية');
 })();
 </script>
 </body>
