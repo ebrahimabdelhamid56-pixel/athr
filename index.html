@@ -151,7 +151,7 @@ async function prayerCard(){
 }
 
 const TABS={home:'⌂ الرئيسية',quran:'۞ المصحف',tasbih:'📿 المسبحة',adhkar:'🤍 الأذكار',give:'🤝 التبرعات',more:'☰ المزيد'};
-function go(v,a){$('app').innerHTML='';$('nav').innerHTML='';
+function go(v,a){if(!window.ready)return;$('app').innerHTML='';
  for(const k in TABS)btn(TABS[k],()=>go(k),k===v?'on':'',$('nav'));
  V[v](a);scrollTo(0,0)}
 const V={};
