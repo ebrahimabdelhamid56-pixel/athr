@@ -2791,5 +2791,62 @@ new MutationObserver(layout).observe($('app'),{childList:true,subtree:true,chara
 layout();
 })();
 </script>
+<script>
+/* أثر: الأزرار والقبلة والقفل وصور المصحف وسرعة الفتح */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+.flip{flex-direction:row-reverse}
+.pimg{width:100%;background:#fdf6e3;border-radius:12px;display:block}
+body.dark .pimg{background:#1d2420;filter:invert(.88)}
+.qb{position:fixed;inset:12px 12px auto;background:#178a4c;color:#fff;border:3px solid #f3d68a;border-radius:18px;padding:16px;text-align:center;z-index:50;font-size:18px;line-height:1.9}
+</style>`);
+
+/* صور المصحف، والصفحة التالية على الشمال */
+const oldPage=V.page;
+V.page=async p=>{
+ const done=oldPage(p),n=get('readPage',p||1),box=$('app').querySelector('.mushaf');
+ if(box){
+  const next=[...$('app').querySelectorAll('.row')].find(r=>r.textContent.includes('الصفحة'));
+  next?.classList.add('flip');
+  const img=document.createElement('img');img.className='pimg';
+  img.src=`https://raw.githubusercontent.com/GovarJabbar/Quran-PNG/master/${String(n).padStart(3,'0')}.png`;
+  box.before(img);box.hidden=true;
+  img.onerror=()=>{img.remove();box.hidden=false};
+  const t=btn('📝 عرض نصي (صوت وتفسير الآية)',()=>{box.hidden=!box.hidden;img.hidden=!box.hidden},'light item');
+  next?.after(t);
+ }
+ await done;
+};
+
+/* القبلة: رسالة فوق وصوت */
+let ctx=null,shown=false,hide;
+$('app').addEventListener('click',e=>{if(e.target.textContent.includes('ابدأ تحديد القبلة')){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}},true);
+function beep(){navigator.vibrate?.([300,100,300]);if(!ctx)return;
+ [0,.25].forEach(d=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.3;o.connect(g).connect(ctx.destination);o.start(ctx.currentTime+d);o.stop(ctx.currentTime+d+.15)})}
+new MutationObserver(()=>{
+ const ok=[...$('app').querySelectorAll('p')].some(p=>p.textContent.startsWith('✅ أنت باتجاه'));
+ if(!ok||shown)return;shown=true;beep();
+ const m=el('div','','qb',document.body);
+ el('b','🕋 أنت على القبلة','',m);el('div','سبحانك اللهم وبحمدك، وتبارك اسمك، وتعالى جدك، ولا إله غيرك','',m);
+ clearTimeout(hide);hide=setTimeout(()=>{m.remove();shown=false},6000);
+}).observe($('app'),{childList:true,subtree:true,characterData:true});
+
+/* القفل آخر الصفحة */
+const oldMore=V.more;
+V.more=()=>{oldMore();setTimeout(()=>{const l=$('app').querySelector('.lockwrap');if(l)$('app').append(l)})};
+
+/* فتح سريع، ويرجعك مكانك لمدة 6 ساعات */
+const oldGo=go;let now=null;
+const keep=()=>{if(now)set('keep',{...now,y:scrollY,t:Date.now()})};
+const s=get('keep',null);
+go=(v,a,...r)=>{oldGo(v,a,...r);if(window.ready&&v!=='admin'){now={v,a:a??(v==='page'?get('readPage',1):undefined)};keep()}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)keep()});
+addEventListener('pagehide',keep);
+window.ready=true;
+const fresh=s&&V[s.v]&&Date.now()-s.t<6*36e5;
+go(fresh?s.v:'home',fresh?s.a:undefined);
+if(fresh)setTimeout(()=>scrollTo(0,s.y||0),600);
+})();
+</script>
 </body>
 </html>
