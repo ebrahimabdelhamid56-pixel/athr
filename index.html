@@ -2857,5 +2857,46 @@ new MutationObserver(fix).observe(nav,{childList:true});
 fix();
 })();
 </script>
+<script>
+/* أثر: المصحف القديم + تقليب فوري */
+(()=>{
+document.head.insertAdjacentHTML('beforeend','<style>.mushaf{animation:none}</style>');
+
+/* المصحف كله يتجهز في الذاكرة مرة واحدة */
+const pages=new Map(),oldLoad=load;
+load=(u,k)=>pages.has(u)?Promise.resolve(pages.get(u)):oldLoad(u,k);
+(async()=>{
+ const d=await oldLoad(Q+'quran/quran-uthmani'),all={};
+ d.surahs.forEach(s=>{
+  const surah={number:s.number,name:s.name,revelationType:s.revelationType};
+  s.ayahs.forEach(a=>(all[a.page]??=[]).push({...a,surah}));
+ });
+ for(const p in all)pages.set(Q+`page/${p}/quran-uthmani`,{ayahs:all[p]});
+})().catch(()=>{});
+
+/* النص القديم بدل الصور، والتقليب بالإيد */
+const oldPage=V.page;
+V.page=async p=>{
+ const clean=()=>{const app=$('app'),img=app.querySelector('.pimg'),box=app.querySelector('.mushaf');
+  if(img){img.onerror=null;img.removeAttribute('src');img.remove()}
+  if(box)box.hidden=false;
+  [...app.querySelectorAll(':scope > button')].filter(b=>b.textContent.includes('عرض نصي')).forEach(b=>b.remove());
+ };
+ const done=oldPage(p);clean();await done;clean();
+
+ const box=$('app').querySelector('.mushaf');if(!box)return;
+ const n=get('readPage',p||1);let x=0,y=0;
+ box.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY};
+ box.ontouchend=e=>{
+  const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+  if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
+  const to=dx>0?n+1:n-1;
+  if(to>=1&&to<=604)go('page',to);
+ };
+};
+
+if($('app').querySelector('.mushaf'))go('page',get('readPage',1));
+})();
+</script>
 </body>
 </html>
