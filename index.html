@@ -2953,5 +2953,11 @@ caches.open=async name=>{
 };
 })();
 </script>
+<script>
+/* أثر: خط أسماء السور الرفيع */
+document.head.insertAdjacentHTML('beforeend',`<style>
+#app .card>.row>b{font-family:"Amiri Quran",Amiri,serif;font-weight:400;font-size:22px;line-height:2;color:var(--green)}
+</style>`);
+</script>
 </body>
 </html>
