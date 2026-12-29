@@ -2848,5 +2848,15 @@ go(fresh?s.v:'home',fresh?s.a:undefined);
 if(fresh)setTimeout(()=>scrollTo(0,s.y||0),600);
 })();
 </script>
+<script>
+/* أثر: إصلاح الشريط السفلي وقياس وقت الفتح */
+(()=>{
+const nav=$('nav');
+const fix=()=>{const n=Object.keys(TABS).length;while(nav.children.length>n)nav.firstElementChild.remove()};
+new MutationObserver(fix).observe(nav,{childList:true});
+fix();
+toast('⏱ الفتح: '+(performance.now()/1000).toFixed(1)+' ثانية');
+})();
+</script>
 </body>
 </html>
