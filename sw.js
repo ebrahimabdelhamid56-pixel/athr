@@ -11,7 +11,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
   const c=await caches.open(fixed?DATA:APP);
   const hit=await c.match(req,{ignoreVary:true,ignoreSearch:local})||(req.mode==='navigate'&&await c.match('index.html'));
-  const net=()=>fetch(req).then(r=>{if(r.ok||r.type==='opaque')c.put(req,r.clone());return r});
+  const net=()=>fetch(req,local?{cache:'no-cache'}:{}).then(r=>{if(r.ok||r.type==='opaque')c.put(req,r.clone());return r});
   if(hit&&!prayer){if(local)e.waitUntil(net().catch(()=>{}));return hit}
   try{return await net()}catch{return hit||Response.error()}
  })());
