@@ -3768,5 +3768,69 @@ const get_=(k,d)=>{try{return JSON.parse(localStorage.getItem('athar_'+k))??d}ca
 const oldGo=go;go=(...a)=>{close();oldGo(...a)};
 })();
 </script>
+<script>
+/* أثر: خط السور + أزرار الشرح الصوتي + انتقال ناعم */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+.sfont,.sname{font-family:"Amiri Quran",Amiri,serif!important;font-weight:400!important;letter-spacing:0!important;line-height:2.1!important}
+#app .card,#app .tiles .tile{animation:none!important}
+.actrl{direction:ltr;display:flex;gap:4px;justify-content:center;margin:4px 0 14px}
+.actrl button{flex:1;margin:0;padding:10px 2px}
+.aseek{direction:ltr;width:100%;accent-color:var(--gold)}
+</style>`);
+
+/* 1) كل أسامي السور بخط المصحف */
+const NAME=/س[\u064B-\u065F]*و[\u064B-\u065F]*ر[\u064B-\u065F]+ة/;
+function fonts(){
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ for(let n;n=w.nextNode();){
+  const p=n.parentElement;
+  if(p&&!['SCRIPT','STYLE','OPTION'].includes(p.tagName)&&!p.closest('.text')&&NAME.test(n.textContent))p.classList.add('sfont');
+ }
+}
+
+/* 2) أزرار التحكم في الشرح الصوتي */
+function controls(){
+ document.querySelectorAll('.modal audio').forEach(a=>{
+  if(a.dataset.ctrl)return;
+  a.dataset.ctrl='1';a.controls=false;
+  const all=()=>[...a.closest('.modal').querySelectorAll('audio')];
+  const move=d=>{const list=all(),n=list[list.indexOf(a)+d];if(!n)return toast('مفيش مقطع تاني');a.pause();n.play();n.scrollIntoView({block:'center',behavior:'smooth'})};
+  const seek=document.createElement('input');seek.type='range';seek.className='aseek';seek.min=0;seek.max=100;seek.value=0;
+  const row=document.createElement('div');row.className='actrl';
+  a.after(seek,row);
+  btn('⏮',()=>move(-1),'light',row);
+  btn('⏪5',()=>a.currentTime=Math.max(0,a.currentTime-5),'light',row);
+  const pp=btn('▶',()=>a.paused?a.play():a.pause(),'gold',row);
+  btn('5⏩',()=>a.currentTime=Math.min(a.duration||0,a.currentTime+5),'light',row);
+  btn('⏭',()=>move(1),'light',row);
+  a.addEventListener('play',()=>{pp.textContent='⏸';all().forEach(o=>o!==a&&o.pause())});
+  a.addEventListener('pause',()=>pp.textContent='▶');
+  a.addEventListener('ended',()=>{if(all().indexOf(a)<all().length-1)move(1)});
+  a.addEventListener('timeupdate',()=>{if(a.duration)seek.value=a.currentTime/a.duration*100});
+  seek.oninput=()=>{if(a.duration)a.currentTime=seek.value/100*a.duration};
+ });
+}
+let wait=false;
+new MutationObserver(()=>{
+ if(wait)return;wait=true;
+ requestAnimationFrame(()=>{wait=false;fonts();controls()});
+}).observe(document.body,{childList:true,subtree:true,characterData:true});
+fonts();
+
+/* 3) دخول ورجوع ناعم */
+let last='',back=false;
+document.addEventListener('click',e=>{if(e.target.closest('button')?.textContent.includes('رجوع'))back=true},true);
+const oldGo=go;
+go=(v,a,...r)=>{
+ oldGo(v,a,...r);
+ const key=v+JSON.stringify(a?.title??a??''),x=back?28:-28;back=false;
+ if(key===last||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ last=key;
+ $('app').animate([{opacity:0,transform:`translateX(${x}px)`},{opacity:1,transform:'none'}],
+  {duration:420,easing:'cubic-bezier(.22,1,.36,1)'});
+};
+})();
+</script>
 </body>
 </html>
