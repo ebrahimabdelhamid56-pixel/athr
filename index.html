@@ -3315,5 +3315,34 @@ $('app').addEventListener('click',async e=>{
  catch(err){if(err.name!=='AbortError')location.href='https://wa.me/?text='+encodeURIComponent(text)}
 },true);
 </script>
+<script>
+/* أثر: الدروس تفضل محمّلة */
+(()=>{
+const main=$('app'),saved=document.createElement('main');
+saved.hidden=true;main.after(saved);
+let born=0,admin=false,y=0;
+const show=on=>{
+ (on?main:saved).id='app0';(on?saved:main).id='app';
+ main.hidden=on;saved.hidden=!on;
+};
+const oldGo=go;
+go=(v,a,...r)=>{
+ const here=!saved.hidden;
+ if(here)y=scrollY;
+ show(false);
+ if(v!=='lessons')return oldGo(v,a,...r);
+ const ready=!here&&admin===unlocked&&Date.now()-born<36e6&&saved.textContent.includes('مشاركة الرابط');
+ if(ready){
+  const f=V.lessons;V.lessons=()=>{};
+  oldGo(v,a,...r);V.lessons=f;
+  show(true);setTimeout(()=>scrollTo(0,y),50);
+ }else{
+  born=Date.now();admin=unlocked;
+  show(true);oldGo(v,a,...r);
+ }
+};
+if(get('keep',null)?.v==='lessons')go('lessons');
+})();
+</script>
 </body>
 </html>
