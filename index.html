@@ -3292,5 +3292,26 @@ window.fetch=(u,o)=>{
 const k=get('keep',null);if(k&&['quran','offq','lessons','qari'].includes(k.v))go(k.v,k.a);
 })();
 </script>
+<script>
+/* أثر: إيقاف تنزيل السور */
+(()=>{
+let control=new AbortController(),stopper=null;
+const f0=window.fetch.bind(window);
+window.fetch=(u,o)=>typeof u==='string'&&u.endsWith('.mp3')&&!o?f0(u,{signal:control.signal}):f0(u,o);
+
+const hide=()=>{stopper?.remove();stopper=null};
+function check(){
+ const busy=[...$('app').querySelectorAll('.card .row button')].some(b=>b.textContent.startsWith('⏳'));
+ if(!busy)return hide();
+ if(stopper)return;
+ stopper=btn('⏹ إيقاف التنزيل',()=>{
+  control.abort();control=new AbortController();hide();
+  setTimeout(()=>toast('وقفنا التنزيل، دوس تاني عشان يكمل'),300);
+ },'gold',document.body);
+ stopper.style.cssText='position:fixed;right:12px;bottom:180px;z-index:9;box-shadow:0 4px 14px #0005';
+}
+new MutationObserver(check).observe($('app'),{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
