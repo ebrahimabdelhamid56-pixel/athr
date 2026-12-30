@@ -3355,5 +3355,215 @@ document.addEventListener('click',e=>{
  navigator.clipboard?.writeText(text).then(()=>toast('📋 اسم الشيخ والوصف اتنسخوا، الزقهم في خانة الشرح')).catch(()=>{});
 },true);
 </script>
+<script>
+/* أثر: تعديلات ديسمبر */
+(()=>{
+document.head.insertAdjacentHTML('beforeend','<style>p.zt{zoom:var(--zz,1)}</style>');
+
+/* ===== 1) صوت الأذكار: محفوظ، ولو مفيش تسجيل يقرا بصوت الجهاز ===== */
+const BASE='https://cdn.jsdelivr.net/gh/rn0x/Adhkar-json@main',AC='athar-adhkar';
+const pad=n=>String(n).padStart(3,'0');
+const norm=s=>plain(s).replace(/[ىی]/g,'ي').replace(/ـ/g,'');
+const strip=s=>norm(s).replace(/\[[^\]]*\]/g,'').replace(/\([^()]*(مرات|مرة|مره)[^()]*\)/g,'').replace(/[^ء-ي]/g,'');
+const QR=[[/كرسيه/,2,[255]],[/قل هو الله احد/,112,[1,2,3,4]],[/برب الفلق/,113,[1,2,3,4,5]],[/برب الناس/,114,[1,2,3,4,5,6]]];
+const ayah=(s,a)=>`https://everyayah.com/data/Minshawy_Murattal_128kbps/${pad(s)}${pad(a)}.mp3`;
+const au=new Audio();let cur=null,rate=1;
+
+function halt(){au.pause();au.onended=null;window.speechSynthesis?.cancel();if(cur)cur.b.textContent='🎧 استمع';cur=null}
+async function fileURL(u){
+ const c=await caches.open(AC);let r=await c.match(u,{ignoreVary:true});
+ if(!r){r=await fetch(u);if(!r.ok)throw 0;await c.put(u,r.clone())}
+ return URL.createObjectURL(await r.blob());
+}
+async function sources(text){
+ const q=[];
+ QR.forEach(([re,s,a])=>{if(re.test(norm(text)))a.forEach(n=>q.push(ayah(s,n)))});
+ if(q.length)return q;
+ const a=strip(text);let best=null,score=0;
+ (await load(HISN,'hisn')).flatMap(c=>c.array).forEach(z=>{
+  const b=strip(z.text);let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const r=a.length/b.length;
+  if(i>=a.length*.6&&r>.6&&r<1.6&&i>score){score=i;best=z}
+ });
+ return best?[BASE+best.audio]:[];
+}
+function speak(me){
+ if(!window.speechSynthesis){halt();return toast('مفيش صوت متاح على الجهاز')}
+ const u=new SpeechSynthesisUtterance(me.p.textContent.replace(/[﴿﴾()\[\]0-9٠-٩]/g,' '));
+ u.lang='ar-SA';u.rate=rate<1?.6:.85;u.onend=()=>{if(cur===me)halt()};
+ me.tts=true;me.b.textContent='⏸ وقف';speechSynthesis.speak(u);
+}
+async function listen(p,b){
+ if(cur?.b===b){
+  if(cur.tts)return halt();
+  if(au.paused){au.play();b.textContent='⏸ وقف'}else{au.pause();b.textContent='▶ كمل'}
+  return;
+ }
+ halt();const me=cur={p,b};b.textContent='⏳ استنى';
+ let list=[];try{list=await sources(p.textContent)}catch{}
+ if(cur!==me)return;
+ if(!list.length)return speak(me);
+ let i=0;
+ const next=async()=>{
+  try{const src=await fileURL(list[i]);if(cur!==me)return;
+   au.src=src;au.defaultPlaybackRate=au.playbackRate=rate;
+   au.play().then(()=>b.textContent='⏸ وقف').catch(()=>b.textContent='▶ كمل');
+  }catch{if(cur===me)speak(me)}
+ };
+ au.onended=()=>{if(++i<list.length)next();else halt()};
+ next();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button'),p=b?.parentElement?.previousElementSibling;
+ if(!p?.matches('p.zt'))return;
+ const t=b.textContent;
+ if(/استمع|وقف|كمل|استنى/.test(t)){e.stopPropagation();listen(p,b)}
+ else if(t.includes('ثواني')){e.stopPropagation();au.currentTime=Math.max(0,au.currentTime-5)}
+ else if(/بطيء|عادي/.test(t)){e.stopPropagation();rate=rate<1?1:.75;au.playbackRate=rate;b.textContent=rate<1?'🐢 بطيء':'🚶 عادي'}
+},true);
+
+/* ===== 2) تكبير وتصغير خط الأذكار ===== */
+const zz=d=>{const v=Math.min(1.8,Math.max(.8,get('zz',1)+d));set('zz',v);document.documentElement.style.setProperty('--zz',v)};
+zz(0);
+new MutationObserver(()=>{
+ if(cur&&!cur.p.isConnected)halt();
+ $('app').querySelectorAll('p.zt').forEach(p=>{
+  const row=p.nextElementSibling;
+  if(!row?.classList.contains('row')||row.dataset.zz)return;
+  row.dataset.zz='1';
+  btn('🔎 تكبير',()=>zz(.1),'light',row);
+  btn('🔍 تصغير',()=>zz(-.1),'light',row);
+ });
+}).observe($('app'),{childList:true,subtree:true,characterData:true});
+
+/* ===== 3) الشريط السفلي يكبر مع خط التطبيق ===== */
+const navStyle=document.createElement('style');document.head.append(navStyle);
+const navZoom=()=>{const z=get('appZoom',1);navStyle.textContent=`nav{zoom:${z}}nav button{min-width:0}body{padding-bottom:${Math.max(0,z-1)*100}px}`};
+document.addEventListener('click',()=>setTimeout(navZoom,50));navZoom();
+
+/* ===== 4) تنزيل صوت الأذكار مع "تنزيل كل حاجة" + بند التثبيت ===== */
+async function adhkarAudio(line){
+ const all=await load(HISN,'hisn');
+ const list=[...new Set([...all.flatMap(c=>c.array).map(z=>BASE+z.audio),BASE+'/audio/98.mp3',
+  ...QR.flatMap(([,s,a])=>a.map(n=>ayah(s,n)))])];
+ const c=await caches.open(AC);let fail=0;
+ for(let i=0;i<list.length;i++){
+  try{if(!await c.match(list[i],{ignoreVary:true})){const r=await fetch(list[i]);if(!r.ok)throw 0;await c.put(list[i],r)}}
+  catch{fail++}
+  const n=$('dl-text')||line;n.textContent=`⏳ صوت الأذكار ${Math.round((i+1)/list.length*100)}%`;
+ }
+ const n=$('dl-text')||line;
+ n.textContent=fail?`فيه ${fail} ملف صوت ماتنزلش، دوس تاني`:'✅ كل حاجة جاهزة بدون إنترنت';
+}
+const oldMore=V.more;
+V.more=a=>{oldMore(a);
+ const d=[...$('app').querySelectorAll('button')].find(b=>b.textContent.includes('تنزيل / تحديث كل حاجة'));
+ if(d){const base=d.onclick;d.onclick=async()=>{
+  navigator.storage?.persist?.();
+  try{await base();await adhkarAudio($('dl-text'))}catch{toast('التنزيل وقف، اتأكد من النت')}
+ }}
+ const g=$('guide');
+ if(g){g.removeAttribute('id');g.hidden=true;
+  const t=btn('📲 طريقة تثبيت التطبيق',()=>g.hidden=!g.hidden,'gold item');t.id='guide';g.before(t)}
+};
+
+/* ===== 5) الشيخ محمد عبادة وسلمان المطيري ===== */
+const EXTRA={'محمد عبادة':'z02402xxxxxxxxxxx','سلمان المطيري':'a2_20251119aaaaa'};
+const player=new Audio();player.controls=true;
+player.style.cssText='position:fixed;left:12px;width:calc(100% - 24px);bottom:110px;z-index:8';
+const stopQ=()=>{player.pause();player.onended=null;player.remove()};
+const oldQari=V.qari;
+V.qari=async name=>{
+ const id=EXTRA[name];
+ if(!id){oldQari(name);if(!name)Object.keys(EXTRA).forEach(n=>btn(n,()=>go('qari',n),'light item'));return}
+ el('h2','🎙️ '+name);const box=el('div','جاري التحميل...');
+ let list=[];
+ try{const d=await load('https://archive.org/metadata/'+id);
+  list=d.files.filter(f=>f.name.endsWith('.mp3')).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}))
+   .map(f=>({t:f.name.split('/').pop().replace(/(\.mp3)+$/,''),u:`https://archive.org/download/${id}/${encodeURIComponent(f.name)}`}));
+ }catch{}
+ if(!box.isConnected)return;
+ if(!list.length)return void(box.textContent='التلاوات محتاجة نت أول مرة.');
+ box.textContent='';
+ const cache=await caches.open('athar-qari'),saved=new Set((await cache.keys()).map(x=>x.url));
+ const play=async i=>{const x=list[i];if(!x)return;
+  const r=await cache.match(x.u);
+  player.src=r?URL.createObjectURL(await r.blob()):x.u;
+  document.body.append(player);player.onended=()=>play(i+1);
+  player.play().catch(()=>toast('دوس تشغيل في المشغل'));
+ };
+ list.forEach((x,i)=>{const c=el('div','','card',box);el('p',x.t,'',c);const row=el('div','','row',c);
+  btn('▶ تشغيل',()=>play(i),'gold',row);
+  const b=btn(saved.has(x.u)?'✅ متنزل':'⬇️ بدون نت',async()=>{
+   if(saved.has(x.u))return;b.textContent='⏳ بينزّل...';
+   try{const r=await fetch(x.u);if(!r.ok)throw 0;await cache.put(x.u,r);saved.add(x.u);b.textContent='✅ متنزل'}
+   catch{b.textContent='⬇️ بدون نت';toast('التنزيل فشل')}
+  },'light',row);
+ });
+};
+
+/* ===== 6) منبه الورد ===== */
+let ac=null,ringer=null;
+document.addEventListener('pointerdown',()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}});
+function beep(){
+ navigator.vibrate?.([500,200,500]);if(!ac)return;
+ [0,.25,.5].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=988;g.gain.value=.8;
+  o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.18)});
+}
+function ring(){
+ if(ringer)return;
+ const m=el('div','','modal',document.body),c=el('div','','card',m);c.style.textAlign='center';
+ el('h2','⏰ حان وقت وردك','',c);
+ beep();ringer=setInterval(beep,1200);
+ btn('⏹ وقف المنبه',()=>{clearInterval(ringer);ringer=null;navigator.vibrate?.(0);m.remove()},'gold item',c);
+ try{if(Notification.permission==='granted')new Notification('أثر',{body:'حان وقت وردك اليومي',requireInteraction:true})}catch{}
+}
+function check(){
+ if(!get('wirdAlarm',false))return;
+ const [h,m]=get('wirdTime','09:00').split(':'),diff=Date.now()-new Date().setHours(h,m,0,0);
+ const key=new Date().toDateString()+h+m;
+ if(diff>=0&&diff<600000&&get('rang','')!==key){set('rang',key);ring()}
+}
+setInterval(check,5000);document.addEventListener('visibilitychange',check);
+function calendar(){
+ const [h,m]=get('wirdTime','09:00').split(':'),d=new Date(),p=n=>String(n).padStart(2,'0');
+ const at=`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}T${h}${m}00`;
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//athar//AR','BEGIN:VEVENT','UID:wird@athar','DTSTAMP:'+at,'DTSTART:'+at,'DURATION:PT10M','RRULE:FREQ=DAILY','SUMMARY:ورد أثر اليومي','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:حان وقت وردك','TRIGGER:PT0S','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='athar-wird.ics';
+ document.body.append(a);a.click();a.remove();
+}
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const c=[...$('app').querySelectorAll('.card')].find(x=>x.querySelector('h3')?.textContent.includes('ورد اليوم'));
+ if(!c)return;
+ const t=btn(get('wirdAlarm',false)?'⏰ المنبه شغال':'⏰ تشغيل المنبه',()=>{
+  set('wirdAlarm',!get('wirdAlarm',false));try{Notification.requestPermission()}catch{}go('home')},'gold item',c);
+ btn('🔊 تجربة المنبه',ring,'light item',c);
+ btn('📅 ضيفه للتقويم (يفكرك والتطبيق مقفول)',calendar,'light item',c);
+};
+
+/* ===== 7) تعديل الورد من لوحة التحكم ===== */
+const apply=l=>WIRD.splice(0,WIRD.length,...l);
+apply(get('wirdlist',WIRD.slice()));
+V.wirdadmin=()=>{
+ if(!unlocked)return go('more');
+ el('h2','📿 تعديل ورد اليوم');
+ const save=l=>{set('wirdlist',l);apply(l);toast('تم الحفظ');go('wirdadmin')};
+ const form=(item,i)=>{const c=card(i<0?'➕ ذكر جديد':'');
+  const t=el('input','','',c);t.placeholder='نص الذكر';t.value=item[0];
+  const n=el('input','','',c);n.type='number';n.placeholder='العدد';n.value=item[1];
+  btn(i<0?'إضافة':'حفظ',()=>{if(!t.value.trim()||!(+n.value>0))return toast('اكتب الذكر والعدد');
+   const l=WIRD.slice(),v=[t.value.trim(),+n.value];if(i<0)l.push(v);else l[i]=v;save(l)},'',c);
+  if(i>=0)btn('حذف',()=>{if(confirm('تحذفه؟'))save(WIRD.filter((_,j)=>j!==i))},'light',c);
+ };
+ form(['',33],-1);WIRD.forEach(form);
+};
+const oldAdmin=V.admin;
+V.admin=s=>{oldAdmin(s);if(unlocked)btn('📿 تعديل ورد اليوم',()=>go('wirdadmin'),'gold item')};
+
+const oldGo=go;go=(...a)=>{halt();stopQ();oldGo(...a)};
+const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
+})();
+</script>
 </body>
 </html>
