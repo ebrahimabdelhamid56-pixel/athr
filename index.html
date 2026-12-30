@@ -3832,5 +3832,36 @@ go=(v,a,...r)=>{
 };
 })();
 </script>
+<script>
+/* أثر: حركة ناعمة */
+(()=>{
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+document.head.insertAdjacentHTML('beforeend',`<style>
+button{transition:transform .35s cubic-bezier(.34,1.56,.64,1),background-color .4s,color .4s,box-shadow .4s}
+button:active{transform:scale(.94)}
+.modal{animation:mfade .45s ease both}
+.modal .card{animation:mrise .65s cubic-bezier(.22,1,.36,1) both!important}
+body>.card{animation:mrise .65s cubic-bezier(.22,1,.36,1) both}
+@keyframes mfade{from{opacity:0}}
+@keyframes mrise{from{opacity:0;transform:translateY(60px) scale(.96)}}
+</style>`);
+
+const ease='cubic-bezier(.22,1,.36,1)';
+let last='',back=false;
+document.addEventListener('click',e=>{if(e.target.closest('button')?.textContent.includes('رجوع'))back=true},true);
+const oldGo=go;
+go=(v,a,...r)=>{
+ oldGo(v,a,...r);
+ const app=$('app'),key=v+JSON.stringify(a?.title??a??''),x=back?-36:36;back=false;
+ app.getAnimations().forEach(n=>n.cancel());
+ if(key===last)return;
+ last=key;
+ app.animate([{opacity:0,transform:`translateX(${x}px) scale(.98)`},{opacity:1,transform:'none'}],{duration:600,easing:ease});
+ [...app.querySelectorAll(':scope > .card, :scope > .item, .tiles > .tile')].slice(0,8).forEach((c,i)=>
+  c.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],
+   {duration:650,delay:90+i*70,easing:ease,fill:'backwards'}));
+};
+})();
+</script>
 </body>
 </html>
