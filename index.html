@@ -3301,5 +3301,19 @@ function check(){
 new MutationObserver(check).observe($('app'),{childList:true,subtree:true});
 })();
 </script>
+<style>#app:has(iframe){zoom:1!important}</style>
+<script>
+/* أثر: مشاركة الدرس باسمه ووصفه */
+$('app').addEventListener('click',async e=>{
+ const b=e.target.closest('button');
+ if(!b||!b.textContent.includes('مشاركة الرابط'))return;
+ e.stopPropagation();
+ const c=b.closest('.card'),f=c.querySelector('iframe'),m=c.querySelector('video,img');
+ const url=f?'https://youtu.be/'+f.src.split('/embed/')[1].split('?')[0]:m?.src.split('#')[0];
+ const text=[c.querySelector('h3')?.textContent,c.querySelector(':scope > p')?.textContent,url].filter(Boolean).join('\n\n');
+ try{await navigator.share({text})}
+ catch(err){if(err.name!=='AbortError')location.href='https://wa.me/?text='+encodeURIComponent(text)}
+},true);
+</script>
 </body>
 </html>
