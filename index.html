@@ -3863,5 +3863,55 @@ go=(v,a,...r)=>{
 };
 })();
 </script>
+<script>
+/* أثر: اسأل في الدين AI */
+(()=>{
+const API='https://fpbpmezfmgdimgtbyidk.supabase.co/functions/v1/ask';
+const NAME='🤖 اسأل في الدين AI';
+const chat=[];let busy=false;
+
+async function answer(box,text){
+ const c=el('div','','card',box);
+ for(const [i,part] of text.replace(/\*\*/g,'').split(/\[\[(\d+:\d+)\]\]/).entries()){
+  if(i%2===0){if(part.trim())el('p',part.trim(),'',c).style.whiteSpace='pre-line';continue}
+  const p=el('p','...','ayah',c);
+  try{const a=await load(Q+`ayah/${part}/quran-uthmani`);p.textContent=`﴿${a.text}﴾ [${a.surah.name}: ${a.numberInSurah}]`}
+  catch{p.textContent='[آية '+part+']'}
+ }
+ el('small','رد آلي وقد يخطئ. تأكد من الأحاديث والأحكام.','',c);
+ btn('🔎 تحقق من الأحاديث',()=>window.open('https://dorar.net/hadith','_blank','noopener'),'light',c);
+}
+
+V.ask=()=>{
+ el('h2',NAME);
+ const box=el('div','');
+ const draw=async()=>{box.textContent='';
+  for(const m of chat){
+   if(m.role==='user')el('div',m.content,'card',box).style.borderColor='var(--gold)';
+   else await answer(box,m.content);
+  }};
+ const q=el('textarea');q.placeholder='اكتب سؤالك في الدين...';q.rows=3;
+ q.style.cssText='width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);font:16px Cairo,sans-serif';
+ const b=btn('إرسال',async()=>{
+  const t=q.value.trim();if(!t||busy)return;
+  busy=true;b.textContent='⏳ بيفكر...';chat.push({role:'user',content:t});q.value='';await draw();
+  let status=0;
+  try{
+   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:chat.slice(-7)})});
+   status=r.status;const d=await r.json();
+   if(!r.ok||!d.text)throw 0;
+   chat.push({role:'assistant',content:d.text});
+  }catch{chat.pop();q.value=t;toast('تعذر الرد'+(status?' (خطأ '+status+')':'، اتأكد من النت'))}
+  busy=false;b.textContent='إرسال';await draw();
+ },'gold item');
+ draw();
+};
+
+const oldLinks=links;
+links=()=>{const c=oldLinks();btn(NAME,()=>go('ask'),'light item',c);return c};
+const v=window.ready&&JSON.parse(localStorage.getItem('athar_keep')||'null');
+go(v&&V[v.v]?v.v:'home',v?.a);
+})();
+</script>
 </body>
 </html>
