@@ -3672,5 +3672,101 @@ const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
 const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
 })();
 </script>
+<script>
+/* أثر: مشغل التلاوة بدون نت (متصل + أزرار تحكم) */
+(()=>{
+const pad=n=>String(n).padStart(3,'0');
+let ctx,token=0,cur=null,nodes=[],panel=null,info=null,S=null;
+const bufs=new Map();
+
+async function get(k){
+ if(bufs.has(k))return bufs.get(k);
+ const s=S,url=s.url(k),c=await caches.open('athar-quran');
+ let r=await c.match(url);if(!r){r=await fetch(url);if(!r.ok)throw 0}
+ const buf=await ctx.decodeAudioData(await r.arrayBuffer()),d=buf.getChannelData(0),r_=buf.sampleRate;
+ let a=0,z=d.length-1;
+ while(a<z&&Math.abs(d[a])<.01)a++;
+ while(z>a&&Math.abs(d[z])<.01)z--;
+ const from=Math.max(0,a/r_-.03),x={buf,from,dur:Math.min(buf.duration,z/r_+.12)-from};
+ if(s===S)bufs.set(k,x);
+ return x;
+}
+function silence(){nodes.forEach(n=>{n.onended=null;try{n.stop()}catch{}});nodes=[]}
+function node(x,when,off){
+ const n=ctx.createBufferSource();n.buffer=x.buf;n.connect(ctx.destination);
+ n.start(when,x.from+off,Math.max(.01,x.dur-off));nodes.push(n);return n;
+}
+async function play(k,off=0){
+ if(!S)return;
+ k=Math.max(1,Math.min(S.count,k));const my=++token;silence();cur=null;ctx.resume();
+ try{
+  const x=await get(k);if(my!==token)return;
+  off=Math.max(0,Math.min(off,x.dur-.1));
+  const at=ctx.currentTime+.05;
+  begin({k,x,start:at-off,node:node(x,at,off)},my);
+ }catch{if(my===token)toast('الآية مش متنزلة أو الملف فيه مشكلة')}
+}
+async function begin(seg,my){
+ cur=seg;show(seg.k);
+ for(const k of bufs.keys())if(Math.abs(k-seg.k)>3)bufs.delete(k);
+ let next=null,ended=false;
+ seg.node.onended=()=>{ended=true;if(my!==token)return;
+  if(next)begin(next,my);else if(seg.k>=S.count)close()};
+ if(seg.k>=S.count)return;
+ try{
+  const x=await get(seg.k+1);if(my!==token)return;
+  const at=Math.max(ctx.currentTime,seg.start+seg.x.dur);
+  next={k:seg.k+1,x,start:at,node:node(x,at,0)};
+  if(ended)begin(next,my);
+ }catch{}
+}
+async function show(k){
+ info.head.textContent=`${S.name} — آية ${k} من ${S.count}`;
+ try{const a=await load(Q+`ayah/${S.num}:${k}/quran-uthmani`);if(cur?.k===k)info.text.textContent=a.text}catch{info.text.textContent=''}
+}
+const pos=()=>Math.max(0,ctx.currentTime-cur.start);
+function jump(sec){
+ if(!cur)return;
+ const t=pos()+sec;
+ if(t<0&&cur.k>1){const p=bufs.get(cur.k-1);return play(cur.k-1,p?p.dur+t:0)}
+ if(t>=cur.x.dur)return play(cur.k+1);
+ play(cur.k,t);
+}
+function close(){token++;silence();bufs.clear();cur=S=null;panel?.remove();panel=null}
+function open(){
+ panel=el('div','','card',document.body);
+ panel.style.cssText='position:fixed;left:8px;right:8px;bottom:100px;z-index:12;border:2px solid var(--gold);text-align:center;margin:0';
+ const head=el('b','⏳ استنى...','',panel),text=el('p','','ayah',panel);
+ text.style.cssText='max-height:30vh;overflow:auto;margin:8px 0';
+ const bar=el('progress','','',panel);bar.max=1;bar.value=0;
+ info={head,text,bar};
+ const row=el('div','','row',panel);row.dir='ltr';row.style.justifyContent='center';
+ btn('⏮',()=>cur&&play(cur.k-1),'light',row);
+ btn('⏪ 5',()=>jump(-5),'light',row);
+ const pp=btn('⏸',()=>{if(ctx.state==='running'){ctx.suspend();pp.textContent='▶'}else{ctx.resume();pp.textContent='⏸'}},'gold',row);
+ info.pp=pp;
+ btn('5 ⏩',()=>jump(5),'light',row);
+ btn('⏭',()=>cur&&play(cur.k+1),'light',row);
+ btn('✖ إغلاق',close,'light item',panel);
+}
+setInterval(()=>{if(cur&&panel){info.bar.value=Math.min(1,pos()/cur.x.dur);info.pp.textContent=ctx.state==='running'?'⏸':'▶'}},250);
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button'),m=b?.parentElement?.querySelector(':scope > b')?.textContent.match(/^(\d+)\.\s*(.+)/);
+ if(!m||!/تشغيل|وقف|كمل/.test(b.textContent))return;
+ e.stopPropagation();
+ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
+ close();audio.pause();
+ const num=+m[1],reciter=get_('offReciter','Minshawy_Murattal_128kbps');
+ S={num,name:m[2],count:0,url:k=>`https://everyayah.com/data/${reciter}/${pad(num)}${pad(k)}.mp3`};
+ open();const my=token;
+ try{const all=await load(Q+'surah','surahs');if(my!==token)return;S.count=all[num-1].numberOfAyahs;play(1)}
+ catch{toast('تعذر التشغيل');close()}
+},true);
+const get_=(k,d)=>{try{return JSON.parse(localStorage.getItem('athar_'+k))??d}catch{return d}};
+
+const oldGo=go;go=(...a)=>{close();oldGo(...a)};
+})();
+</script>
 </body>
 </html>
