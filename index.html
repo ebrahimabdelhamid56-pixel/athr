@@ -3265,18 +3265,6 @@ const entry=()=>btn('🎙️ تلاوات مختارة (مشايخ)',()=>go('qar
 const oldQuran=V.quran;V.quran=a=>{oldQuran(a);$('app').prepend(entry())};
 const oldOff=V.offq;V.offq=async a=>{entry();await oldOff(a)};
 const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
-
-/* ===== يوتيوب: صورة على طول، والمشغل عند الضغط ===== */
-new MutationObserver(()=>{
- $('app').querySelectorAll('iframe').forEach(f=>{
-  if(f.srcdoc||!f.src.includes('youtube'))return;
-  const id=f.src.split('/embed/')[1].split('?')[0];
-  f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-  f.referrerPolicy='strict-origin-when-cross-origin';
-  f.srcdoc=`<style>body{margin:0;background:#000}a{display:grid;place-items:center;height:100vh;background:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center/cover;text-decoration:none}b{color:#fff;background:#000b;border-radius:16px;padding:12px 26px;font-size:28px}</style><a href="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1"><b>▶</b></a>`;
- });
-}).observe($('app'),{childList:true,subtree:true});
-
 /* قايمة الدروس تظهر من المحفوظ وتتحدث في الخلفية */
 const f0=window.fetch.bind(window);
 window.fetch=(u,o)=>{
@@ -3311,23 +3299,6 @@ function check(){
  stopper.style.cssText='position:fixed;right:12px;bottom:180px;z-index:9;box-shadow:0 4px 14px #0005';
 }
 new MutationObserver(check).observe($('app'),{childList:true,subtree:true});
-})();
-</script>
-<script>
-/* أثر: يوتيوب يحمل عند الضغط بس */
-(()=>{
-function quick(){
- $('app').querySelectorAll('iframe').forEach(f=>{
-  if(f.dataset.quick||!f.src.includes('youtube'))return;
-  f.dataset.quick='1';
-  const id=f.src.split('/embed/')[1].split('?')[0];
-  f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
-  f.referrerPolicy='strict-origin-when-cross-origin';
-  f.srcdoc=`<style>body{margin:0;background:#143d2f}a{display:grid;place-content:center;justify-items:center;gap:8px;height:100vh;color:#fff;text-decoration:none;font:700 18px sans-serif}b{background:#C8A24A;color:#222;border-radius:50%;width:70px;height:70px;display:grid;place-content:center;font-size:30px}</style><a dir="rtl" href="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1"><b>▶</b>شغّل الفيديو</a>`;
- });
-}
-new MutationObserver(quick).observe($('app'),{childList:true,subtree:true});
-quick();
 })();
 </script>
 </body>
