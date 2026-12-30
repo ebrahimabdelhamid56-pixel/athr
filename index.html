@@ -3565,5 +3565,35 @@ const oldGo=go;go=(...a)=>{halt();stopQ();oldGo(...a)};
 const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
 })();
 </script>
+<script>
+/* أثر: إذاعة القرآن الكريم من القاهرة مباشر */
+(()=>{
+const URLS=['https://stream.radiojar.com/8s5u5tpdtwzuv','https://n12.radiojar.com/8s5u5tpdtwzuv','https://n05.radiojar.com/8s5u5tpdtwzuv'];
+const radio=new Audio();let on=false,i=0,button=null;
+const paint=t=>{if(button)button.textContent=t||(on?'⏹ إيقاف الإذاعة':'▶ تشغيل الإذاعة')};
+function stop(){on=false;radio.pause();radio.removeAttribute('src');radio.load();paint()}
+function start(){
+ if(!navigator.onLine)return toast('الإذاعة محتاجة نت');
+ document.querySelectorAll('audio').forEach(a=>a.pause());audio.pause();
+ on=true;paint('⏳ بيتصل...');
+ radio.src=URLS[i];
+ radio.play().catch(e=>{if(e.name==='NotAllowedError'){stop();toast('دوس تشغيل تاني')}});
+}
+radio.onplaying=()=>paint();
+radio.onerror=()=>{if(!on)return;
+ if(++i<URLS.length)start();else{i=0;stop();toast('البث مش متاح دلوقتي، جرّب بعد شوية')}};
+audio.addEventListener('play',()=>{if(on)stop()});
+document.addEventListener('play',e=>{if(on)stop()},true);
+
+const oldHome=V.home;
+V.home=()=>{oldHome();
+ const c=card('📻 إذاعة القرآن الكريم من القاهرة');
+ el('p','بث مباشر، محتاج إنترنت.','',c);
+ button=btn('',()=>on?stop():(i=0,start()),'gold item',c);paint();
+ $('app').querySelector('.hero')?.after(c);
+};
+const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
+})();
+</script>
 </body>
 </html>
