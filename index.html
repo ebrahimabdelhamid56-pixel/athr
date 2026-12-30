@@ -3187,5 +3187,110 @@ V.more=a=>{oldMore(a);
 if(get('keep',null)?.v==='more')go('more');
 })();
 </script>
+<script>
+/* أثر: مشايخ جدد + يوتيوب سريع */
+(()=>{
+/* ===== القطامي وعلي جابر آية آية ===== */
+const NEW={'Nasser_Alqatami_128kbps':'ناصر القطامي','Ali_Jaber_64kbps':'علي جابر'};
+new MutationObserver(()=>{
+ $('app').querySelectorAll('select').forEach(s=>{
+  const v=[...s.options].map(o=>o.value);
+  if(!v.includes('Alafasy_128kbps')||v.includes('Ali_Jaber_64kbps'))return;
+  Object.entries(NEW).forEach(([k,n])=>s.add(new Option(n,k)));
+  const saved=get(v.includes('Minshawy_Murattal_128kbps')&&get('view',null)?.v==='offq'?'offReciter':'reciter');
+  if(NEW[saved])s.value=saved;
+ });
+ const n=NEW[get('reciter')];
+ if(n)$('app').querySelectorAll('button').forEach(b=>{if(b.textContent.startsWith('🎧 استمع متصلة'))b.onclick=()=>go('qari',n)});
+}).observe($('app'),{childList:true,subtree:true});
+audio.addEventListener('play',()=>{const n=NEW[get('reciter')],b=document.querySelector('.player b');if(n&&b)b.textContent='  '+n});
+
+/* ===== تلاوات مختارة ===== */
+const QARI={'أحمد كاسب':['112.143727EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE',['احمد','كاسب']],
+ 'إسلام صبحي':['islam-sobhi-___2023__mp3',['اسلام','صبحي']],
+ 'عبد الرحمن مسعد':['a2025112aaaaa5',['الرحمن','مسعد']],
+ 'ناصر القطامي':[null,['ناصر','القطامي']],'علي جابر':[null,['علي','جابر']]};
+const clean=s=>s.replace(/[أإآ]/g,'ا');
+const player=new Audio();player.controls=true;
+player.style.cssText='position:fixed;left:12px;right:12px;width:calc(100% - 24px);bottom:110px;z-index:8';
+const stop=()=>{player.pause();player.onended=null;player.remove()};
+
+async function tracks(name){
+ const [item,words]=QARI[name];
+ try{
+  const d=await load('https://www.mp3quran.net/api/v3/reciters?language=ar');
+  const r=d.reciters.find(x=>words.every(w=>clean(x.name).includes(w)));
+  if(r){
+   const names=await load(Q+'surah'),m=r.moshaf[0];
+   return m.surah_list.split(',').map(n=>({t:names[n-1].name,u:m.server+String(n).padStart(3,'0')+'.mp3'}));
+  }
+ }catch{}
+ if(!item)return[];
+ const d=await load('https://archive.org/metadata/'+item);
+ return d.files.filter(f=>f.name.endsWith('.mp3')).map(f=>({t:f.name.split('/').pop().replace('.mp3',''),u:`https://archive.org/download/${item}/${encodeURIComponent(f.name)}`}));
+}
+
+V.qari=async name=>{
+ el('h2',name?'🎙️ '+name:'🎙️ تلاوات مختارة');
+ if(!name)return void Object.keys(QARI).forEach(n=>btn(n,()=>go('qari',n),'light item'));
+ const q=el('input');q.placeholder='ابحث...';
+ const box=el('div','جاري التحميل...');
+ let list=[];try{list=await tracks(name)}catch{}
+ if(!box.isConnected)return;
+ if(!list.length)return void(box.textContent='التلاوات محتاجة نت، أو مش متاحة دلوقتي.');
+ box.textContent='';
+ const cache=window.caches&&await caches.open('athar-qari');
+ const saved=new Set(cache?(await cache.keys()).map(x=>x.url):[]);
+ const play=async i=>{
+  const x=list[i];if(!x)return;
+  let src=x.u;
+  if(saved.has(x.u))src=URL.createObjectURL(await (await cache.match(x.u)).blob());
+  player.src=src;document.body.append(player);player.onended=()=>play(i+1);
+  player.play().catch(()=>toast('دوس تشغيل في المشغل'));
+ };
+ list.forEach((x,i)=>{
+  const c=el('div','','card',box),row=el('div','','row',c);el('span',x.t,'',c).style.display='block';c.prepend(c.lastChild);
+  btn('▶ تشغيل',()=>play(i),'gold',row);
+  if(!cache)return;
+  const b=btn(saved.has(x.u)?'✅ متنزل':'⬇️ بدون نت',async()=>{
+   if(saved.has(x.u))return;
+   b.textContent='⏳ بينزّل...';
+   try{const r=await fetch(x.u);if(!r.ok)throw 0;await cache.put(x.u,r);saved.add(x.u);b.textContent='✅ متنزل'}
+   catch{b.textContent='⬇️ بدون نت';toast('التنزيل فشل')}
+  },'light',row);
+ });
+ search(q,box);
+};
+const entry=()=>btn('🎙️ تلاوات مختارة (مشايخ)',()=>go('qari'),'gold item');
+const oldQuran=V.quran;V.quran=a=>{oldQuran(a);$('app').prepend(entry())};
+const oldOff=V.offq;V.offq=async a=>{entry();await oldOff(a)};
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+
+/* ===== يوتيوب: صورة على طول، والمشغل عند الضغط ===== */
+new MutationObserver(()=>{
+ $('app').querySelectorAll('iframe').forEach(f=>{
+  if(f.srcdoc||!f.src.includes('youtube'))return;
+  const id=f.src.split('/embed/')[1].split('?')[0];
+  f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+  f.referrerPolicy='strict-origin-when-cross-origin';
+  f.srcdoc=`<style>body{margin:0;background:#000}a{display:grid;place-items:center;height:100vh;background:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center/cover;text-decoration:none}b{color:#fff;background:#000b;border-radius:16px;padding:12px 26px;font-size:28px}</style><a href="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1"><b>▶</b></a>`;
+ });
+}).observe($('app'),{childList:true,subtree:true});
+
+/* قايمة الدروس تظهر من المحفوظ وتتحدث في الخلفية */
+const f0=window.fetch.bind(window);
+window.fetch=(u,o)=>{
+ const s=String(u);
+ if(unlocked||o?.method||!/\/rest\/v1\/(lessons\?order|reactions)/.test(s))return f0(u,o);
+ const key='c_'+s.split('/v1/')[1],old=get(key,null);
+ const fresh=f0(u,o).then(r=>{if(r.ok)r.clone().json().then(j=>set(key,j));return r});
+ if(!old)return fresh;
+ fresh.catch(()=>{});
+ return Promise.resolve(new Response(JSON.stringify(old)));
+};
+
+const k=get('keep',null);if(k&&['quran','offq','lessons','qari'].includes(k.v))go(k.v,k.a);
+})();
+</script>
 </body>
 </html>
