@@ -3344,5 +3344,16 @@ go=(v,a,...r)=>{
 if(get('keep',null)?.v==='lessons')go('lessons');
 })();
 </script>
+<script>
+/* أثر: نسخ اسم الشيخ والوصف مع المشاركة */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b||!b.textContent.includes('مشاركة'))return;
+ const c=b.closest('.card');
+ if(!c?.querySelector('video,img,iframe'))return;
+ const text=[c.querySelector('h3')?.textContent,c.querySelector(':scope > p')?.textContent].filter(Boolean).join('\n');
+ navigator.clipboard?.writeText(text).then(()=>toast('📋 اسم الشيخ والوصف اتنسخوا، الزقهم في خانة الشرح')).catch(()=>{});
+},true);
+</script>
 </body>
 </html>
