@@ -3595,5 +3595,82 @@ V.home=()=>{oldHome();
 const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
 })();
 </script>
+<script>
+/* أثر: مشايخ السور الكاملة جوه المصحف */
+(()=>{
+const Q5={'أحمد كاسب':['112.143727EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE',['احمد','كاسب']],
+ 'إسلام صبحي':['islam-sobhi-___2023__mp3',['اسلام','صبحي']],
+ 'عبد الرحمن مسعد':['a2025112aaaaa5',['الرحمن','مسعد']],
+ 'محمد عبادة':['z02402xxxxxxxxxxx'],
+ 'سلمان المطيري':['a2_20251119aaaaa']};
+const pad=n=>String(n).padStart(3,'0');
+const norm=s=>plain(s).replace(/ى/g,'ي');
+const player=new Audio();player.controls=true;
+player.style.cssText='position:fixed;left:12px;width:calc(100% - 24px);bottom:110px;z-index:8';
+let turn=0;
+const stop=()=>{turn++;player.pause();player.remove()};
+
+async function find(who,num,name){
+ const [item,words]=Q5[who];
+ if(words)try{
+  const d=await load('https://www.mp3quran.net/api/v3/reciters?language=ar');
+  const r=d.reciters.find(x=>words.every(w=>norm(x.name).includes(w)));
+  const m=r?.moshaf.find(x=>x.surah_list.split(',').includes(String(num)));
+  if(m)return m.server+pad(num)+'.mp3';
+ }catch{}
+ const d=await load('https://archive.org/metadata/'+item);
+ const files=d.files.filter(f=>f.name.endsWith('.mp3')),base=f=>f.name.split('/').pop();
+ const short=norm(name).replace(/[^ء-ي ]/g,'').replace('سوره','').replace('سورة','').trim();
+ const f=files.find(x=>new RegExp('(^|\\D)'+pad(num)+'(\\D|$)').test(base(x)))||files.find(x=>norm(base(x)).includes(short));
+ return f&&`https://archive.org/download/${item}/${encodeURIComponent(f.name)}`;
+}
+async function play(span){
+ const who=get('fullq',''),name=span.closest('.text').previousElementSibling.textContent;
+ stop();audio.pause();const my=turn;
+ toast('⏳ بنجهز '+name+' بصوت '+who);
+ try{
+  const list=await load(Q+'surah','surahs');
+  const num=list.find(s=>s.name===name).number;
+  const url=await find(who,num,name);
+  if(my!==turn)return;
+  if(!url)return toast('السورة دي مش موجودة للشيخ ده');
+  const hit=window.caches&&await (await caches.open('athar-qari')).match(url);
+  player.src=hit?URL.createObjectURL(await hit.blob()):url;
+  document.body.append(player);
+  player.play().catch(()=>toast('دوس تشغيل في المشغل'));
+ }catch{toast('التلاوة محتاجة نت')}
+}
+
+document.addEventListener('change',e=>{
+ const s=e.target;if(s.tagName!=='SELECT'||!s.dataset.full)return;
+ stop();
+ if(s.value.startsWith('full:')){
+  e.stopPropagation();audio.pause();set('fullq',s.value.slice(5));
+  toast('اضغط على أي آية، وهتشتغل السورة من أولها');
+ }else set('fullq','');
+},true);
+document.addEventListener('click',e=>{
+ if(!get('fullq',''))return;
+ let span=e.target.closest('.text span');
+ if(!span&&e.target.closest('button')?.textContent.includes('تشغيل الصفحة'))span=$('app').querySelector('.text span');
+ if(!span)return;
+ e.stopPropagation();play(span);
+},true);
+
+function add(){
+ if(!$('app').querySelector('.mushaf'))return;
+ $('app').querySelectorAll('select').forEach(s=>{
+  if(s.dataset.full||![...s.options].some(o=>o.value==='Alafasy_128kbps'))return;
+  s.dataset.full='1';
+  Object.keys(Q5).forEach(n=>s.add(new Option('🎙️ '+n+' (سورة كاملة)','full:'+n)));
+  if(Q5[get('fullq','')])s.value='full:'+get('fullq');
+ });
+}
+new MutationObserver(add).observe($('app'),{childList:true,subtree:true});
+audio.addEventListener('play',stop);
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
+})();
+</script>
 </body>
 </html>
