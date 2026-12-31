@@ -3913,5 +3913,104 @@ const v=window.ready&&JSON.parse(localStorage.getItem('athar_keep')||'null');
 go(v&&V[v.v]?v.v:'home',v?.a);
 })();
 </script>
+<script>
+/* أثر: اسأل في الدين AI */
+(()=>{
+const API='https://fpbpmezfmgdimgtbyidk.supabase.co/functions/v1/ask';
+const NAME='🤖 اسأل في الدين AI';
+const IDLE=2*60*1000; // بعد دقيقتين تبدأ دردشة جديدة
+let chats=get('chats',[]),cur=get('chatId',null),busy=false,paintNow=()=>{},ayat=null;
+
+const current=()=>chats.find(c=>c.id===cur);
+const save=()=>{chats.sort((a,b)=>b.t-a.t);chats=chats.slice(0,50);set('chats',chats);set('chatId',cur)};
+const expire=()=>{const c=current();if(c&&!busy&&Date.now()-c.t>IDLE){cur=null;save()}};
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي');
+
+async function answer(box,text){
+ const c=el('div','','card',box);
+ for(const [i,part] of text.replace(/\*\*/g,'').split(/\[\[(\d+:\d+)\]\]/).entries()){
+  if(i%2===0){if(part.trim())el('p',part.trim(),'',c).style.whiteSpace='pre-line';continue}
+  const p=el('p','...','ayah',c);
+  try{const a=await load(Q+`ayah/${part}/quran-uthmani`);p.textContent=`﴿${a.text}﴾ [${a.surah.name}: ${a.numberInSurah}]`}
+  catch{p.textContent='[آية '+part+']'}
+ }
+ el('small','رد آلي وقد يخطئ. تأكد من الأحاديث والأحكام.','',c);
+ btn('🔎 تحقق من الأحاديث',()=>window.open('https://dorar.net/hadith','_blank','noopener'),'light',c);
+}
+
+V.ask=()=>{
+ expire();
+ el('h2',NAME);
+ const top=el('div','','row'),history=el('div',''),box=el('div','');
+ history.hidden=true;
+
+ const draw=async()=>{
+  box.textContent='';const wrap=el('div','','',box);
+  for(const m of current()?.messages||[]){
+   if(m.role==='user')el('div',m.content,'card',wrap).style.borderColor='var(--gold)';
+   else await answer(wrap,m.content);
+  }
+ };
+
+ const find=el('input','','',history);find.type='search';find.placeholder='ابحث بكلمة أو آية...';
+ const results=el('div','','',history);
+ const list=async()=>{
+  const typed=find.value,w=norm(typed.trim());
+  if(w&&!ayat)try{
+   const d=await load(Q+'quran/quran-simple-clean');ayat={};
+   d.surahs.forEach(s=>s.ayahs.forEach(a=>ayat[s.number+':'+a.numberInSurah]=a.text));
+  }catch{}
+  if(typed!==find.value)return;
+  results.textContent='';
+  const full=m=>m.content.replace(/\[\[(\d+:\d+)\]\]/g,(x,r)=>x+' '+(ayat?.[r]||''));
+  const found=chats.filter(c=>!w||norm(c.messages.map(full).join(' ')).includes(w));
+  if(!found.length)return void el('p',w?'مفيش نتايج.':'لسه مفيش دردشات محفوظة.','',results);
+  found.forEach(c=>{
+   const row=el('div','','card',results);
+   const date=new Date(c.t).toLocaleDateString('ar-EG');
+   btn(`${c.title} — ${date}`,()=>{cur=c.id;c.t=Date.now();save();history.hidden=true;draw()},'light item',row);
+   btn('🗑️ حذف',()=>{if(!confirm('تحذف الدردشة؟'))return;chats=chats.filter(x=>x!==c);if(cur===c.id)cur=null;save();list();draw()},'light',row);
+  });
+ };
+ find.oninput=list;
+
+ btn('➕ دردشة جديدة',()=>{cur=null;save();history.hidden=true;draw()},'gold',top);
+ btn('🗂️ الدردشات',()=>{history.hidden=!history.hidden;find.value='';list()},'light',top);
+ btn('🔎 بحث',()=>{history.hidden=false;list();find.focus()},'light',top);
+
+ const q=el('textarea');q.placeholder='اكتب سؤالك في الدين...';q.rows=3;
+ q.style.cssText='width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card);color:var(--text);font:16px Cairo,sans-serif';
+
+ const b=btn(busy?'⏳ بيفكر...':'إرسال',async()=>{
+  const t=q.value.trim();if(!t||busy)return;
+  expire();
+  let c=current();
+  if(!c){c={id:Date.now(),t:Date.now(),title:t.slice(0,40),messages:[]};chats.unshift(c);cur=c.id}
+  busy=true;b.textContent='⏳ بيفكر...';q.value='';history.hidden=true;
+  c.messages.push({role:'user',content:t});c.t=Date.now();save();draw();
+  let status=0;
+  try{
+   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:c.messages.slice(-7)})});
+   status=r.status;const d=await r.json();
+   if(!r.ok||!d.text)throw 0;
+   c.messages.push({role:'assistant',content:d.text});c.t=Date.now();
+  }catch{
+   c.messages.pop();q.value=t;
+   if(!c.messages.length){chats=chats.filter(x=>x!==c);if(cur===c.id)cur=null}
+   toast('تعذر الرد'+(status?' (خطأ '+status+')':'، اتأكد من النت'));
+  }
+  busy=false;save();b.textContent='إرسال';paintNow();
+ },'gold item');
+
+ paintNow=()=>{b.textContent='إرسال';draw()};
+ draw();
+};
+
+const oldLinks=links;
+links=()=>{const c=oldLinks();btn(NAME,()=>go('ask'),'light item',c);return c};
+const v=window.ready&&JSON.parse(localStorage.getItem('athar_keep')||'null');
+go(v&&V[v.v]?v.v:'home',v?.a);
+})();
+</script>
 </body>
 </html>
