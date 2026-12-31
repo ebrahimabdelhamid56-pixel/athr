@@ -4044,5 +4044,21 @@ links=()=>{const c=oldLinks();
 const v=get('keep',null);go(v&&V[v.v]?v.v:'home',v?.a);
 })();
 </script>
+<script>
+/* أثر: ترتيب بند AI وإخفاء التنبيه */
+(()=>{
+document.head.insertAdjacentHTML('beforeend','<style>#app:has(textarea[placeholder^="اكتب سؤالك"]) .card>small{display:none}</style>');
+
+const oldLinks=links;
+links=()=>{const c=oldLinks();
+ const all=[...c.querySelectorAll('button')];
+ const ai=all.find(b=>b.textContent.includes('اسأل في الدين'));
+ const ram=all.find(b=>b.textContent.includes('رمضان'));
+ if(ai&&ram)ram.after(ai);
+ return c};
+
+const v=get('keep',null);go(v&&V[v.v]?v.v:'home',v?.a);
+})();
+</script>
 </body>
 </html>
