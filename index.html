@@ -5744,5 +5744,56 @@ m.getUserMedia=c=>get_(c).catch(e=>{
 });
 })();
 </script>
+<script>
+/* أثر: إصلاح المايك + أسئلة متغيرة */
+(()=>{
+/* 1) نحوّل الصوت لوضع التسجيل وقت المايك بس */
+const mode=t=>{try{navigator.audioSession.type=t}catch{}};
+const md=navigator.mediaDevices;
+if(md?.getUserMedia){
+ const get_=md.getUserMedia.bind(md);
+ md.getUserMedia=async c=>{
+  if(!c?.audio)return get_(c);
+  mode('play-and-record');
+  try{
+   const s=await get_(c);
+   s.getAudioTracks().forEach(t=>{const stop=t.stop.bind(t);t.stop=()=>{stop();mode('playback')}});
+   return s;
+  }catch(e){mode('playback');throw e}
+ };
+}
+
+/* 2) أسئلة جديدة كل مرة */
+const ASK=['إزاي أخشع في الصلاة؟','إيه فضل الاستغفار؟','قولّي دعاء للهم والضيق؟','إزاي أحافظ على ورد القرآن؟',
+'إيه فضل صلاة الفجر؟','إزاي أتوب توبة صادقة؟','إيه فضل الصلاة على النبي؟','قولّي دعاء للرزق؟',
+'إزاي أبر والديا؟','إيه فضل قيام الليل؟','إزاي أصبر على البلاء؟','إيه آداب الدعاء؟',
+'قولّي دعاء قبل المذاكرة؟','إيه فضل سورة الملك؟','إزاي أبطّل الغيبة؟','إيه فضل الصدقة؟',
+'إيه كفارة اليمين؟','إزاي أصلي صلاة الاستخارة؟','إيه فضل سورة الكهف يوم الجمعة؟','قولّي دعاء للمتوفى؟',
+'إزاي أحافظ على أذكار الصباح؟','إيه فضل صيام الاثنين والخميس؟','إزاي أقوّي إيماني؟','إيه حق الجار في الإسلام؟'];
+let last=[];
+function fill(box){
+ const pool=ASK.filter(x=>!last.includes(x));
+ last=Array.from({length:4},()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+ box.querySelectorAll('button').forEach((b,i)=>{
+  b.textContent=last[i];
+  b.onclick=()=>{
+   const q=$('app').querySelector('textarea[placeholder^="اكتب سؤال"]');
+   if(!q)return;
+   q.value=last[i];q.nextElementSibling.click();
+  };
+ });
+}
+function check(){
+ const box=$('app').querySelector('.mchips');
+ if(box&&!box.dataset.mix&&box.querySelectorAll('button').length===4){box.dataset.mix='1';fill(box)}
+}
+new MutationObserver(check).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{
+ if(!e.target.closest('button')?.textContent.includes('دردشة جديدة'))return;
+ const box=$('app').querySelector('.mchips');if(box)fill(box);
+},true);
+check();
+})();
+</script>
 </body>
 </html>
