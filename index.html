@@ -6086,5 +6086,142 @@ const k=get('keep',null);
 if(k&&['allzikr','books','sira','adhkar'].includes(k.v))go(k.v,k.a);
 })();
 </script>
+<script>
+/* أثر: كتب العلم جوه التطبيق وبدون نت */
+(()=>{
+const G='https://raw.githubusercontent.com/OpenITI/';
+const at=(repo,sha,a,b,v)=>`${G}${repo}/${sha}/data/${a}/${a}.${b}/${a}.${b}.${v}`;
+const K='6abbc68e11b268171fdcd86b571ee6e262edce4c';
+const TAF=n=>`https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir/ar-tafsir-ibn-kathir/${n}.json`;
+const LIB={
+ bidaya:['البداية والنهاية',at('0775AH',K,'0774IbnKathir','Bidaya','Shamela0004445-ara1.completed')],
+ qisas:['قصص الأنبياء لابن كثير',at('0775AH',K,'0774IbnKathir','QisasAnbiya','Shamela0000932-ara1')],
+ hisham:['سيرة ابن هشام',at('0225AH','07def6018dda1882bb0029a256d624d5eff97be3','0213IbnHisham','SiraNabawiyya','Shamela0023833-ara1.completed')],
+ zad:['زاد المعاد لابن القيم',at('0775AH',K,'0751IbnQayyimJawziyya','ZadMacad','Shamela0021713-ara1')],
+ umda:['عمدة الفقه لابن قدامة',at('0625AH','81c71e8654f46aa1a4b302204918308f6cb4bed8','0620IbnQudamaMaqdisi','CumdatFiqh','Shamela0011315-ara1')]};
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي');
+
+async function cached(u){
+ const c=window.caches&&await caches.open('athar-data');
+ let r=c&&await c.match(u,{ignoreVary:true});
+ if(!r){r=await fetch(u);if(!r.ok)throw 0;if(c)await c.put(u,r.clone()).catch(()=>{})}
+ return r;
+}
+function parse(t){
+ const out=[];let s={t:'المقدمة',p:[]},open=false;
+ const tidy=x=>x.replace(/PageV\w+P\d+|\bms\d+\b|@\w+@?/g,' ').replace(/%~%/g,' … ').replace(/[#|~]/g,' ').replace(/\s+/g,' ').trim();
+ for(const line of (t.split('#META#Header#End#')[1]||t).split('\n')){
+  const h=line.match(/^### \|+(.*)/);
+  if(h){if(s.p.length)out.push(s);s={t:tidy(h[1]),p:[]};open=false;continue}
+  const x=tidy(line);
+  if(!x){continue}
+  if(line.startsWith('~~')&&open)s.p[s.p.length-1]+=' '+x;else{s.p.push(x);open=true}
+ }
+ if(s.p.length)out.push(s);
+ out.forEach(s=>{if(!/[ء-ي]/.test(s.t))s.t=(s.t+' '+s.p[0]).slice(0,60)});
+ return out;
+}
+let memo={k:'',v:null};
+async function book(k){
+ if(memo.k!==k)memo={k,v:parse(await (await cached(LIB[k][1])).text())};
+ return memo.v;
+}
+
+V.xbook=async k=>{
+ el('h2',LIB[k][0]);
+ const q=el('input');q.placeholder='ابحث في الكتاب...';
+ const box=el('div','⏳ بنجهز الكتاب...');
+ let b;try{b=await book(k)}catch{return void(box.textContent='الكتاب محتاج نت أول مرة.')}
+ if(!box.isConnected)return;
+ const show=(list,n=0)=>{box.textContent='';
+  const mark=get('x_'+k,null);
+  if(mark!==null&&!n&&list.length===b.length)btn('📖 تابع القراءة',()=>go('xsec',{k,i:mark}),'gold item',box);
+  if(!list.length)el('p','مفيش نتايج.','',box);
+  list.slice(n,n+40).forEach(i=>btn(b[i].t,()=>go('xsec',{k,i}),'light item',box));
+  const row=el('div','','row',box);
+  if(n+40<list.length)btn('التالي',()=>{show(list,n+40);scrollTo(0,0)},'',row);
+  if(n)btn('السابق',()=>{show(list,n-40);scrollTo(0,0)},'light',row);
+ };
+ const all=b.map((_,i)=>i);let timer;
+ q.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{
+  const w=norm(q.value.trim());
+  show(w.length<2?all:all.filter(i=>norm(b[i].t+' '+b[i].p.join(' ')).includes(w)));
+ },600)};
+ show(all);
+};
+V.xsec=async({k,i,n=0})=>{
+ const box=el('div','⏳');
+ let b;try{b=await book(k)}catch{return void(box.textContent='الكتاب محتاج نت أول مرة.')}
+ if(!box.isConnected)return;
+ box.textContent='';set('x_'+k,i);const s=b[i];
+ el('h2',s.t,'',box);
+ s.p.slice(n,n+25).forEach(p=>{el('p',p,'card',box).style.lineHeight='2.2'});
+ const row=el('div','','row',box);
+ if(n+25<s.p.length)btn('كمّل الفصل',()=>go('xsec',{k,i,n:n+25}),'gold',row);
+ else if(i+1<b.length)btn('الفصل التالي',()=>go('xsec',{k,i:i+1}),'gold',row);
+ if(n)btn('السابق',()=>go('xsec',{k,i,n:n-25}),'light',row);
+ else if(i)btn('الفصل السابق',()=>go('xsec',{k,i:i-1}),'light',row);
+ btn('☰ الفهرس',()=>go('xbook',k),'light',row);
+};
+V.taf=async n=>{
+ el('h2','تفسير ابن كثير');
+ const box=el('div','⏳ جاري التحميل...');
+ try{
+  const surahs=await load(Q+'surah','surahs');
+  if(!n){box.textContent='';surahs.forEach(s=>btn(s.number+'. '+s.name,()=>go('taf',s.number),'light item',box));return}
+  const d=await (await cached(TAF(n))).json(),list=d.ayahs||d;
+  if(!box.isConnected)return;box.textContent='';
+  el('h3',surahs[n-1].name,'',box);
+  const sel=el('select','','',box);list.forEach((a,i)=>sel.add(new Option('الآية '+a.ayah,i)));
+  const out=el('div','','',box);
+  const show=i=>{out.textContent='';sel.value=i;const a=list[i];
+   const c=el('div','','card',out);el('h3','الآية '+a.ayah,'',c);
+   const text=a.text.replace(/\[\[[\s\S]*?\]\]/g,'').trim();
+   el('p',text||'تفسيرها مع الآية اللي قبلها.','',c).style.cssText='white-space:pre-line;line-height:2.2';
+   if(i+1<list.length)btn('الآية التالية',()=>{show(i+1);scrollTo(0,0)},'gold item',out);
+   if(i)btn('الآية السابقة',()=>{show(i-1);scrollTo(0,0)},'light item',out);
+  };
+  sel.onchange=()=>show(+sel.value);show(0);
+ }catch{box.textContent='التفسير محتاج نت أول مرة.'}
+};
+
+/* نشيل روابط المتصفح ونحط الكتب الداخلية */
+const clean=()=>$('app').querySelectorAll('.card').forEach(c=>{
+ if(/كتب ابن كثير|ابن باز|كتب الفقه|كتب السيرة/.test(c.querySelector(':scope > h3')?.textContent||''))c.remove()});
+function shelf(title,keys,taf){
+ const c=card(title);
+ if(taf)btn('تفسير ابن كثير',()=>go('taf'),'light item',c);
+ keys.forEach(k=>btn(LIB[k][0],()=>go('xbook',k),'light item',c));
+ return c;
+}
+const oldBooks=V.books;
+V.books=a=>{oldBooks(a);clean();
+ shelf('📘 ابن كثير',['bidaya','qisas'],true);
+ shelf('📙 الفقه والسيرة',['umda','zad','hisham']);
+};
+const oldSira=V.sira;
+V.sira=a=>{oldSira(a);clean();$('app').prepend(shelf('📚 كتب السيرة',['hisham','zad']))};
+
+/* مع "تنزيل كل حاجة" */
+const oldMore=V.more;
+V.more=a=>{oldMore(a);
+ const d=[...$('app').querySelectorAll('button')].find(b=>b.textContent.includes('تنزيل / تحديث كل حاجة'));
+ if(!d)return;const base=d.onclick;let busy=false;
+ d.onclick=async()=>{
+  if(busy)return;busy=true;
+  navigator.storage?.persist?.();
+  try{await base?.()}catch{}
+  const list=[...Object.values(LIB).map(x=>x[1]),...Array.from({length:114},(_,i)=>TAF(i+1))];
+  let done=0,fail=0;
+  const say=t=>{const n=$('dl-text');if(n)n.textContent=t};
+  for(const u of list){try{await cached(u)}catch{fail++}say(`⏳ كتب العلم ${Math.round(++done/list.length*100)}%`)}
+  say(fail?`فيه ${fail} ملف من الكتب ماتنزلش، دوس تاني`:'✅ كل حاجة والكتب جاهزين بدون إنترنت');
+  busy=false;
+ };
+};
+const k=get('keep',null);
+if(k&&['books','sira','more','xbook','xsec','taf'].includes(k.v))go(k.v,k.a);
+})();
+</script>
 </body>
 </html>
