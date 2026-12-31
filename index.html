@@ -4012,5 +4012,37 @@ const v=window.ready&&JSON.parse(localStorage.getItem('athar_keep')||'null');
 go(v&&V[v.v]?v.v:'home',v?.a);
 })();
 </script>
+<script>
+/* أثر: بند AI واحد + أنيميشن */
+(()=>{
+const NAME='🤖 اسأل في الدين AI';
+const A='#app:has(textarea[placeholder^="اكتب سؤالك"])';
+document.head.insertAdjacentHTML('beforeend',`<style>
+${A}>h2{text-align:center;color:#fff;padding:28px 10px;border-radius:24px;border:2px solid var(--gold);background:linear-gradient(120deg,#0f2f24,#2f8062,#c8a24a,#1F5A45);background-size:300% 300%}
+${A}>h2::before,${A}>h2::after{content:'✨';display:inline-block;margin:0 8px}
+${A} textarea{border:2px solid var(--gold)!important;border-radius:20px!important}
+@media(prefers-reduced-motion:no-preference){
+${A}>h2{animation:aiflow 6s ease infinite,aiin .7s ease both}
+${A}>h2::before,${A}>h2::after{animation:aistar 1.8s ease-in-out infinite}
+${A} .card{animation:aiin .6s cubic-bezier(.22,1,.36,1) both!important}
+${A} .card[style*="gold"]{animation-name:aiside!important}
+${A} textarea{animation:aiglow 2.5s ease-in-out infinite}
+${A}>button.gold{animation:aiglow 1.8s ease-in-out infinite}
+}
+@keyframes aiflow{50%{background-position:100% 100%}}
+@keyframes aistar{50%{transform:scale(1.5) rotate(180deg);opacity:.4}}
+@keyframes aiin{from{opacity:0;transform:translateY(35px) scale(.9)}}
+@keyframes aiside{from{opacity:0;transform:translateX(60px)}}
+@keyframes aiglow{50%{box-shadow:0 0 24px #C8A24Acc}}
+</style>`);
+
+const oldLinks=links;
+links=()=>{const c=oldLinks();
+ [...c.querySelectorAll('button')].filter(b=>b.textContent.includes('اسأل في الدين')).forEach(b=>b.remove());
+ btn(NAME,()=>go('ask'),'gold item',c);return c};
+
+const v=get('keep',null);go(v&&V[v.v]?v.v:'home',v?.a);
+})();
+</script>
 </body>
 </html>
