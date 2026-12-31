@@ -4395,5 +4395,24 @@ window.addEventListener('click',e=>{
 },true);
 })();
 </script>
+<script>
+/* أثر: فهم طلب الصورة بالعامية */
+(()=>{
+const FILL=/^(بقا|بقي|بقه|يلا|طيب|طب|خلاص|ممكن|لو|سمحت|دي|ده|دا|ديه|كده|كدا|لي|ليا|له|و|في|صوره|كصوره|و?ابعت\S*|[وف]?(اعمل|صمم|حول|خلي)\S*|عايز\S*|عاوز\S*|هات\S*)$/;
+window.addEventListener('click',e=>{
+ const send=e.target.closest('button'),q=send?.previousElementSibling;
+ if(!q?.matches?.('textarea[placeholder^="اكتب سؤالك"]'))return;
+ const words=plain(q.value).replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^ء-ي ]/g,' ').split(/\s+/).filter(Boolean);
+ if(!words.some(w=>/صوره/.test(w))||!words.every(w=>FILL.test(w)))return;
+ const msgs=get('chats',[]).find(c=>c.id===get('chatId',null))?.messages||[];
+ if(!msgs.length){q.value='اعملها صورة: 94:5';return}
+ const user=[...msgs].reverse().find(m=>m.role==='user')?.content||'';
+ const ai=[...msgs].reverse().find(m=>m.role==='assistant')?.content||'';
+ const hadith=/رسول الله|النبي/.test(ai)&&ai.match(/«([^»]+)»/);
+ const zikr=/^(سبحان|الحمد لله|لا إله|أستغفر|اللهم|قال رسول|قال النبي)/.test(user.trim());
+ q.value=!zikr&&hadith?'اعملها صورة: قال رسول الله ﷺ: «'+hadith[1]+'»':'اعملها صورة';
+},true);
+})();
+</script>
 </body>
 </html>
