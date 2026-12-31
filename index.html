@@ -4651,5 +4651,37 @@ HTMLMediaElement.prototype.play=function(){
 };
 })();
 </script>
+<script>
+/* أثر: لوجو المشغل لكل الأجهزة */
+(()=>{
+if(!('mediaSession' in navigator))return;
+let art=null,cur=null;
+const img=new Image();
+img.onload=()=>{
+ art=[96,128,192,256,384,512].map(n=>{
+  const c=document.createElement('canvas');c.width=c.height=n;
+  const g=c.getContext('2d');
+  g.drawImage(img,0,0,1,1,0,0,n,n);
+  const k=Math.min(n/img.width,n/img.height),w=img.width*k,h=img.height*k;
+  g.drawImage(img,(n-w)/2,(n-h)/2,w,h);
+  return{src:c.toDataURL('image/png'),sizes:n+'x'+n,type:'image/png'};
+ });
+ paint();
+};
+img.src='Gemini_Generated_Image.jpeg';
+function paint(){
+ if(!art||!cur||cur.paused)return;
+ const m=navigator.mediaSession.metadata;
+ if(m?.artwork?.length===art.length)return;
+ navigator.mediaSession.metadata=new MediaMetadata({title:m?.title||'أثر | صدقة جارية',artist:'تطبيق أثر',artwork:art});
+}
+const play=HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play=function(){
+ if(!this.muted)cur=this;
+ return play.call(this);
+};
+setInterval(paint,1000);
+})();
+</script>
 </body>
 </html>
