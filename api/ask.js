@@ -15,15 +15,24 @@ const split=t=>t.replace(/\[\[(\d+):(\d+)\s*[-–]\s*(\d+)\]\]/g,(m,s,a,b)=>{
  return n>0?Array.from({length:n},(_,i)=>`[[${s}:${+a+i}]]`).join(' '):m;
 });
 
-const gemini=body=>fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',
- headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+/* لو السيرفر مزحوم يعيد المحاولة بموديل احتياطي */
+const MODELS=['gemini-3.5-flash-lite','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+async function gemini(body){
+ let r;
+ for(const m of MODELS){
+  r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',
+   headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(![500,503,504].includes(r.status))break;
+  await new Promise(ok=>setTimeout(ok,1200));
+ }
+ return r;
+}
 
 const read=d=>d.candidates?.[0]?.content?.parts?.filter(p=>p.text&&!p.thought).map(p=>p.text).join('')||'';
 
 export default async function handler(req,res){
  if(req.method!=='POST')return res.status(405).json({error:true});
  try{
-  /* صوت المايك */
   if(Buffer.isBuffer(req.body)){
    const r=await gemini({contents:[{role:'user',parts:[
     {text:'اكتب الكلام المسموع في التسجيل كما قيل بالضبط، بدون أي إضافة أو رد. لو مفيش كلام ارجع نصا فارغا.'},
@@ -31,12 +40,11 @@ export default async function handler(req,res){
    if(!r.ok)return res.status(r.status).end();
    return res.json({text:read(await r.json()).trim()});
   }
-  /* الأسئلة */
   const list=req.body.messages.slice(-7);
   while(list[0]&&list[0].role!=='user')list.shift();
   const r=await gemini({systemInstruction:{parts:[{text:SYSTEM}]},
    contents:list.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:String(m.content).slice(0,1500)}]}))});
-  if(!r.ok)return res.json({text:r.status===429?'الأسئلة المجانية خلصت دلوقتي، جرّب بعدين.':'خطأ '+r.status+' من خدمة الذكاء الاصطناعي'});
+  if(!r.ok)return res.json({text:r.status===429?'الأسئلة المجانية خلصت دلوقتي، جرّب بعدين.':'الخدمة مزحومة دلوقتي، جرّب تاني بعد لحظات.'});
   res.json({text:split(read(await r.json())||'مقدرتش أرد على السؤال ده.')});
  }catch{res.status(500).json({error:true})}
 }
