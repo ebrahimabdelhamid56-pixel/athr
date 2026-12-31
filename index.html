@@ -4726,5 +4726,37 @@ document.addEventListener('play',e=>{if(e.target.tagName==='AUDIO'){cur=e.target
 setInterval(paint,1000);
 })();
 </script>
+<script>
+/* أثر: رادار المكان */
+(()=>{
+const NAME='📡 رادار المكان';
+const PLACES=[['🕌 أقرب مسجد','مسجد'],['💊 أقرب صيدلية','صيدلية'],['🏧 أقرب ماكينة ATM','ATM'],['⛽ أقرب بنزينة','محطة بنزين'],['🏥 أقرب مستشفى','مستشفى']];
+let here=null;
+
+V.radar=()=>{
+ el('h2',NAME);
+ const state=el('p','⏳ بنحدد مكانك...');
+ PLACES.forEach(([label,word])=>btn(label,()=>{
+  const q=encodeURIComponent(word);
+  const url=here?`https://www.google.com/maps/search/${q}/@${here},16z`:`https://www.google.com/maps/search/?api=1&query=${q}`;
+  window.open(url,'_blank','noopener');
+ },'light item'));
+ btn('🚑 اتصل بالإسعاف 123',()=>location.href='tel:123','gold item');
+
+ const fail=()=>state.textContent='مقدرتش أحدد مكانك. الأزرار شغالة، وخرايط جوجل هتحاول تحدده.';
+ if(!navigator.geolocation)return fail();
+ here=null;
+ navigator.geolocation.getCurrentPosition(p=>{
+  here=p.coords.latitude+','+p.coords.longitude;
+  state.textContent='✅ حددنا مكانك، اختار اللي محتاجه.';
+ },fail,{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+};
+
+const oldLinks=links;
+links=()=>{const c=oldLinks();btn(NAME,()=>go('radar'),'light item',c);return c};
+const v=get('keep',null);
+if(v&&['radar','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
