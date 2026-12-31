@@ -5585,7 +5585,7 @@ const silent=()=>{const b=new Uint8Array(844),v=new DataView(b.buffer),w=(o,s)=>
  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))};
 const quiet=silent();
 
-function stop(){turn++;au.pause();au.onended=null;if(cur)cur.textContent='🔊 اقرأ لي';cur=null}
+function stop(){turn++;au.pause();au.onended=null;window.speechSynthesis?.cancel();if(cur)cur.textContent='🔊 اقرأ لي';cur=null}
 
 function chunks(t){
  const out=[''];
@@ -5624,7 +5624,8 @@ async function read(card,b){
    await au.play();b.textContent='🔊 بيقرا...';
   }catch(e){
    if(my!==turn)return;
-   stop();toast(e===429?'حد الصوت المجاني خلص، جرّب بعدين':'الصوت مش متاح دلوقتي'+(typeof e==='number'?' (خطأ '+e+')':''));
+   if(list[i].text&&window.speechSynthesis){toast('هقرا بصوت الموبايل مؤقتاً');const u=new SpeechSynthesisUtterance(list[i].text);u.lang='ar-SA';u.onend=()=>next(i+1);b.textContent='🔊 بيقرا...';speechSynthesis.speak(u);return}
+   stop();toast('الصوت مش متاح دلوقتي');
   }
  };
  next(0);
