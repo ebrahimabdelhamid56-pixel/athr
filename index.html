@@ -5272,5 +5272,77 @@ const v=get('keep',null);
 if(v&&['backup','more'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: حركة احترافية للسؤال والرد */
+(()=>{
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+const ease='cubic-bezier(.22,1,.36,1)';
+document.head.insertAdjacentHTML('beforeend',`<style>
+html body.ai #app .card.card.card{animation:none!important}
+html body.ai #app .card.fx{position:relative}
+.fxglow{position:absolute;inset:-2px;border-radius:inherit;border:2px solid #c8a24a;box-shadow:0 0 28px #c8a24aaa,inset 0 0 24px #c8a24a55;pointer-events:none;opacity:0}
+.fxp{position:fixed;z-index:60;width:9px;height:9px;border-radius:50%;background:radial-gradient(#fff6cf,#c8a24a);pointer-events:none}
+html body .aidots i{background:radial-gradient(circle at 35% 30%,#fff6cf,#c8a24a 60%,#8d6a1c);box-shadow:0 0 16px #c8a24a;width:18px;height:18px}
+</style>`);
+
+let seen=new Set(),waiting=false,chat=null;
+
+function sparks(node){
+ const r=node.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+ for(let i=0;i<22;i++){
+  const s=document.createElement('span');s.className='fxp';s.style.left=x+'px';s.style.top=y+'px';document.body.append(s);
+  const a=Math.random()*6.28,d=50+Math.random()*130;
+  s.animate([{opacity:1,transform:'scale(1.4)'},{opacity:0,transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d-60}px) scale(.2)`}],
+   {duration:600+Math.random()*400,easing:ease,fill:'forwards'}).onfinish=()=>s.remove();
+ }
+}
+function glow(c){
+ const g=document.createElement('span');g.className='fxglow';c.append(g);
+ g.animate([{opacity:0,transform:'scale(.96)'},{opacity:1,transform:'scale(1)',offset:.3},{opacity:0,transform:'scale(1.04)'}],
+  {duration:1600,easing:ease}).onfinish=()=>g.remove();
+}
+function words(c){
+ let n=0;
+ c.querySelectorAll(':scope > p:not(.ayah)').forEach(p=>{
+  const parts=p.textContent.split(/(\s+)/);p.textContent='';
+  parts.forEach(w=>{
+   if(!w.trim())return p.append(w);
+   const s=document.createElement('span');s.textContent=w;p.append(s);
+   s.animate([{opacity:0},{opacity:1}],{duration:350,delay:250+Math.min(n++*45,4000),fill:'backwards'});
+  });
+ });
+}
+function run(){
+ const q=$('app')?.querySelector('textarea[placeholder^="اكتب سؤالك"]');
+ if(!q)return;
+ const id=get('chatId',null);
+ if(chat&&id&&chat!==id&&!q.nextElementSibling?.textContent.startsWith('⏳'))waiting=false;
+ chat=id;
+ const busy=q.nextElementSibling?.textContent.startsWith('⏳');
+ const cards=q.previousElementSibling?.firstElementChild?.querySelectorAll(':scope > .card')||[];
+ cards.forEach((c,i)=>{
+  if(c.classList.contains('fx'))return;
+  c.classList.add('fx');
+  const mine=c.style.borderColor!=='';
+  const key=id+'|'+i+'|'+(mine?c.textContent:c.querySelector('p')?.textContent||'').slice(0,60);
+  if(seen.has(key))return;
+  seen.add(key);
+  if(mine){
+   const dy=q.getBoundingClientRect().top-c.getBoundingClientRect().top;
+   c.animate([{opacity:0,transform:`translateY(${Math.max(60,Math.min(dy,400))}px) scale(.7)`},
+    {opacity:1,transform:'translateY(-10px) scale(1.03)',offset:.7},{opacity:1,transform:'none'}],{duration:750,easing:ease});
+   if(busy){sparks(q.nextElementSibling);glow(c)}
+  }else{
+   c.animate([{opacity:0,transform:'perspective(700px) translateY(70px) rotateX(-25deg) scale(.9)'},{opacity:1,transform:'none'}],
+    {duration:850,easing:ease});
+   if(waiting&&!busy&&i===cards.length-1){waiting=false;glow(c);words(c);navigator.vibrate?.(40)}
+  }
+ });
+ if(busy)waiting=true;
+}
+new MutationObserver(run).observe(document.body,{childList:true,subtree:true,characterData:true});
+run();
+})();
+</script>
 </body>
 </html>
