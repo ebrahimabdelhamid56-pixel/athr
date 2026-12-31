@@ -5344,5 +5344,69 @@ new MutationObserver(run).observe(document.body,{childList:true,subtree:true,cha
 run();
 })();
 </script>
+<script>
+/* أثر: صورة السؤال والإجابة */
+(()=>{
+window.addEventListener('click',async e=>{
+ const send=e.target.closest('button'),q=send?.previousElementSibling;
+ if(!q?.matches?.('textarea[placeholder^="اكتب سؤالك"]'))return;
+ const t=plain(q.value).replace(/ة/g,'ه');
+ if(!/صوره/.test(t)||!/(كلام|سؤال|الرد|لرد|اجابه|محادثه)/.test(t))return;
+ const m=get('chats',[]).find(c=>c.id===get('chatId',null))?.messages||[];
+ let pair;
+ for(let i=m.length-1;i>0;i--){
+  if(m[i].role==='assistant'&&m[i-1].role==='user'&&!/صور/.test(m[i-1].content)&&!/لا يدعم|لا استطيع|لا أستطيع/.test(m[i].content)){pair=[m[i-1].content,m[i].content];break}
+ }
+ if(!pair)return;
+ e.stopPropagation();q.value='';
+ document.getElementById('aimg')?.remove();
+ const p=el('div','','card');p.id='aimg';p.style.textAlign='center';send.after(p);
+ el('p','⏳ بنجهز الصورة...','',p);
+ try{
+  const blob=await draw(...pair);p.textContent='';
+  const img=el('img','','',p);img.src=URL.createObjectURL(blob);img.style.cssText='width:100%;border-radius:14px';
+  img.onload=()=>p.scrollIntoView({behavior:'smooth'});
+  btn('⬇️ حفظ على الجهاز',()=>{const a=document.createElement('a');a.href=img.src;a.download='athar.jpg';document.body.append(a);a.click();a.remove()},'gold item',p);
+  btn('📤 مشاركة',()=>navigator.share?.({files:[new File([blob],'athar.jpg',{type:'image/jpeg'})]}).catch(()=>{}),'light item',p);
+  btn('✖ إغلاق',()=>p.remove(),'light item',p);
+ }catch{p.textContent='تعذر تجهيز الصورة، اتأكد من النت.'}
+},true);
+
+async function draw(question,answer){
+ try{await document.fonts.load('40px Cairo','أثر');await document.fonts.load('40px "Amiri Quran"','بسم')}catch{}
+ const g0=document.createElement('canvas').getContext('2d'),rows=[];
+ const add=(text,font,color,h)=>{g0.font=font;let line='';
+  text.split(/\s+/).filter(Boolean).forEach(w=>{const n=line?line+' '+w:w;
+   if(line&&g0.measureText(n).width>880){rows.push({s:line,font,color,h});line=w}else line=n});
+  if(line)rows.push({s:line,font,color,h})};
+ const gap=h=>rows.push({s:'',h});
+ const body='40px Cairo,sans-serif';
+ add('السؤال','700 56px Cairo,sans-serif','#f3d68a',90);
+ add(question,body,'#fff',70);gap(50);
+ add('الإجابة','700 56px Cairo,sans-serif','#f3d68a',90);
+ const parts=answer.replace(/\*\*/g,'').split(/\[\[(\d+:\d+)\]\]/);
+ for(let i=0;i<parts.length;i++){
+  if(i%2){const a=await load(Q+`ayah/${parts[i]}/quran-uthmani`);gap(20);
+   add(`﴿${a.text}﴾`,'44px "Amiri Quran",Amiri,serif','#fff6cf',100);
+   add(`[${a.surah.name}: ${a.numberInSurah}]`,'32px Amiri,serif','#f3d68a',60);gap(20);
+  }else parts[i].split('\n').forEach(x=>/[ء-ي]/.test(x)?add(x,body,'#fff',70):gap(20));
+ }
+ const total=rows.reduce((s,r)=>s+r.h,0),H=Math.max(1920,total+520);
+ const k=Math.min(2,Math.sqrt(15e6/(1080*H)));
+ const c=document.createElement('canvas');c.width=1080*k;c.height=H*k;
+ const g=c.getContext('2d');g.scale(k,k);
+ const bg=g.createLinearGradient(0,0,1080,H);bg.addColorStop(0,'#0f2f24');bg.addColorStop(1,'#2f8062');
+ g.fillStyle=bg;g.fillRect(0,0,1080,H);g.strokeStyle='#C8A24A';g.lineWidth=6;g.strokeRect(40,40,1000,H-80);
+ g.textAlign='center';g.direction='rtl';
+ let y=Math.max(130,(H-380-total)/2+60);
+ rows.forEach(r=>{if(r.s){g.font=r.font;g.fillStyle=r.color;g.fillText(r.s,540,y)}y+=r.h});
+ const logo=new Image();logo.src='Gemini_Generated_Image.jpeg';
+ try{await logo.decode();g.save();g.beginPath();g.arc(540,H-240,65,0,7);g.clip();g.drawImage(logo,475,H-305,130,130);g.restore()}catch{}
+ g.fillStyle='#fff';g.font='700 42px Cairo,sans-serif';g.fillText('تطبيق أثر',540,H-125);
+ g.fillStyle='#ffffffaa';g.font='28px Cairo,sans-serif';g.fillText('رد آلي، وللفتوى دار الإفتاء 107',540,H-72);
+ return new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));
+}
+})();
+</script>
 </body>
 </html>
