@@ -4528,5 +4528,53 @@ const v=get('keep',null);
 if(v&&['spots','more','home'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: كروت الأذكار الفاخرة */
+(()=>{
+const T='html body #app .tiles .tile';
+const order=Array.from({length:9},(_,i)=>`${T}:nth-child(${i+1}){animation-delay:${i*90}ms}`).join('');
+document.head.insertAdjacentHTML('beforeend',`<style>
+${T}{position:relative;overflow:hidden;isolation:isolate;height:128px;border-radius:28px;border:0;box-shadow:0 14px 28px #0004}
+${T}::before{content:'';position:absolute;inset:6px;border:1.5px solid #f3d68a99;border-radius:22px;pointer-events:none}
+${T}::after{content:'';position:absolute;top:-20%;bottom:-20%;left:0;width:35%;background:linear-gradient(90deg,transparent,#ffffff40,transparent);transform:translateX(-200%) skewX(-20deg);pointer-events:none}
+${T}>span:not(.ripple):not(.st){position:relative;z-index:1;color:#fff;text-shadow:0 2px 10px #0008}
+${T}>i{position:relative;opacity:1;width:62px;height:62px;display:grid;place-items:center;font-size:38px}
+${T}>i::before,${T}>i::after{content:'';position:absolute;z-index:-1;border-radius:50%}
+${T}>i::before{inset:-14px;background:radial-gradient(closest-side,#ffe9a899,transparent)}
+${T}>i::after{inset:-3px;border:2px solid transparent;border-top-color:#f3d68a;border-bottom-color:#f3d68a55}
+${T} .st{position:absolute;z-index:-1;width:8px;height:8px;background:#fff3c4;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:.6}
+@media(prefers-reduced-motion:no-preference){
+${T}{animation:tlin .75s cubic-bezier(.22,1,.36,1) backwards!important}
+${order}
+${T}:active{transform:scale(.95)}
+${T}::after{animation:tlshine 4.5s ease-in-out infinite}
+${T}>i{animation:tlfloat 3s ease-in-out infinite}
+${T}>i::before{animation:tlglow 2.4s ease-in-out infinite}
+${T}>i::after{animation:tlturn 4s linear infinite}
+${T} .st{animation:tlstar 2.2s ease-in-out infinite}
+}
+@keyframes tlin{from{opacity:0;transform:translateY(50px) scale(.85)}}
+@keyframes tlshine{0%,55%{transform:translateX(-200%) skewX(-20deg)}100%{transform:translateX(450%) skewX(-20deg)}}
+@keyframes tlfloat{50%{transform:translateY(-8px) rotate(6deg)}}
+@keyframes tlglow{50%{transform:scale(1.35);opacity:.35}}
+@keyframes tlturn{to{transform:rotate(360deg)}}
+@keyframes tlstar{50%{transform:scale(1.8) rotate(90deg);opacity:.1}}
+</style>`);
+
+function decorate(){
+ $('app').querySelectorAll('.tiles .tile').forEach(t=>{
+  if(t.dataset.lux)return;
+  t.dataset.lux='1';
+  for(let i=0;i<6;i++){
+   const s=document.createElement('span');s.className='st';
+   s.style.cssText=`top:${10+Math.random()*75}%;left:${8+Math.random()*84}%;animation-delay:${Math.random()*2}s`;
+   t.append(s);
+  }
+ });
+}
+new MutationObserver(decorate).observe(document.body,{childList:true,subtree:true});
+decorate();
+})();
+</script>
 </body>
 </html>
