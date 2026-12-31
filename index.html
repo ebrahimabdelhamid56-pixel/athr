@@ -4060,5 +4060,26 @@ links=()=>{const c=oldLinks();
 const v=get('keep',null);go(v&&V[v.v]?v.v:'home',v?.a);
 })();
 </script>
+<script>
+/* أثر: نزول تلقائي في دردشة AI */
+(()=>{
+let timer;
+new MutationObserver(changes=>{
+ const q=document.querySelector('#app textarea[placeholder^="اكتب سؤالك"]');
+ const box=q?.previousElementSibling;
+ if(!box||!changes.some(c=>box.contains(c.target)))return;
+ clearTimeout(timer);
+ timer=setTimeout(()=>{
+  const last=[...box.querySelectorAll('.card')].pop();
+  if(!last)return;
+  const send=q.nextElementSibling;
+  const long=last.offsetHeight+q.offsetHeight+220>innerHeight;
+  const target=long?last:send;
+  target.style.scrollMargin='20px 0 130px';
+  target.scrollIntoView({behavior:'smooth',block:long?'start':'end'});
+ },300);
+}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
