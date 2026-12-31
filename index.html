@@ -5064,5 +5064,56 @@ const v=get('keep',null);
 if(v&&['quiz','more','home'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: رجوع وصوت أوضح للاختبار */
+(()=>{
+const quizPage=()=>{const h=$('app')?.querySelector(':scope > h2');
+ return h&&/اختبر نفسك|^المستوى|مراجعة أخطائي/.test(h.textContent)?h:null};
+
+function addBack(){
+ const h=quizPage();if(!h)return;
+ if([...$('app').querySelectorAll(':scope > button')].some(b=>b.textContent.includes('رجوع')))return;
+ const home=h.textContent.includes('اختبر نفسك');
+ $('app').prepend(btn('→ رجوع',()=>go(home?'more':'quiz'),'light'));
+}
+new MutationObserver(addBack).observe(document.body,{childList:true,subtree:true});
+addBack();
+
+const NUM={'اتنين':'2','اثنين':'2','تلاته':'3','ثلاثه':'3','اربعه':'4','خمسه':'5','سته':'6','تمانيه':'8','ثمانيه':'8','تسعه':'9','عشره':'10'};
+const words=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^ء-ي0-9٠-٩ ]/g,' ')
+ .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split(/\s+/)
+ .map(w=>NUM[w]||w.replace(/^ال/,'')).filter(w=>w&&w!=='هـ'&&w!=='سنه');
+const match=(want,said)=>{const w=words(want);return w.filter(x=>said.includes(x)).length/(w.length||1)};
+let ear=null;
+
+window.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b||!b.textContent.includes('جاوب بصوتك')||!quizPage())return;
+ e.stopPropagation();
+ const c=b.closest('.card'),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ let out=c.querySelector('.heard');
+ if(!out){out=el('p','','heard',c)}
+ ear?.abort();ear=new SR();ear.lang='ar-EG';ear.maxAlternatives=3;
+ out.textContent='🎙️ سامعك... قول الإجابة أو اقرأ المثال';
+ let got=false;
+ ear.onresult=ev=>{
+  got=true;
+  const alts=[...ev.results[0]].map(a=>a.transcript),said=alts.flatMap(words);
+  const opts=[...c.querySelectorAll(':scope > button')].filter(o=>o.style.display==='block');
+  const ranked=opts.map(o=>[match(o.textContent,said),o]).sort((x,y)=>y[0]-x[0]);
+  const [top,next]=ranked;
+  const sample=c.querySelector('.ayah')?.textContent;
+  out.textContent='سمعتك: '+alts[0];
+  if(top&&top[0]>=.5&&top[0]>(next?.[0]||0))top[1].click();
+  else if(sample&&match(sample,said)>=.5)out.textContent+=' ✅ قريت المثال. دلوقتي قول اسم الحكم.';
+  else out.textContent+=' — قول واحد من الاختيارات، أو دوس عليه.';
+ };
+ ear.onerror=()=>{got=true;out.textContent='الصوت مش متاح دلوقتي، اتأكد من النت وإذن الميكروفون، أو اختار بإيدك.'};
+ ear.onend=()=>{if(!got)out.textContent='مسمعتش حاجة، دوس وجرّب تاني.'};
+ try{ear.start()}catch{out.textContent='الصوت مش متاح، اختار بإيدك.'}
+},true);
+const oldGo=go;go=(...a)=>{ear?.abort();oldGo(...a)};
+})();
+</script>
 </body>
 </html>
