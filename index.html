@@ -4678,5 +4678,53 @@ HTMLMediaElement.prototype.play=function(){
 document.addEventListener('playing',e=>show(e.target),true);
 })();
 </script>
+<script>
+/* أثر: اسم ولوجو لكل صوت */
+(()=>{
+if(!('mediaSession' in navigator))return;
+let art=[{src:new URL('Gemini_Generated_Image.jpeg',location.href).href,sizes:'512x512',type:'image/jpeg'}];
+let cur=null,label='',who='',surahs=[],told=false;
+const img=new Image();
+img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(img,0,0,512,512);art=[{src:c.toDataURL('image/png'),sizes:'512x512',type:'image/png'}]};
+img.src=art[0].src;
+load(Q+'surah','surahs').then(s=>surahs=s).catch(()=>{});
+
+window.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||!/تشغيل|استمع|اسمع/.test(b.textContent))return;
+ const c=b.closest('.card');
+ label=c?.querySelector('h3,b,p,span:not(.ripple)')?.textContent.trim()||b.textContent.replace(/[▶🎧]/g,'').trim();
+ const h=$('app').querySelector('h2')?.textContent||'';
+ who=h.includes('🎙️')?h.replace('🎙️','').trim():'';
+},true);
+
+function title(a){
+ const src=decodeURIComponent(a.currentSrc||'');
+ if(src.includes('radiojar'))return'إذاعة القرآن الكريم';
+ const near=a.isConnected&&a.previousElementSibling?.matches('p')&&a.previousElementSibling.textContent;
+ if(near)return near;
+ const n=src.match(/\/(\d{3})\.mp3$/);
+ if(n&&surahs[n[1]-1])return surahs[n[1]-1].name;
+ const f=src.match(/archive\.org\/download\/.*\/([^\/]+)\.mp3$/);
+ if(f)return f[1];
+ return label||'أثر';
+}
+function paint(){
+ if(!cur||cur.paused||cur.muted)return;
+ const t=title(cur),m=navigator.mediaSession.metadata;
+ if(m?.title===t&&m.artwork?.[0]?.src===art[0].src)return;
+ navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:who||'تطبيق أثر',album:'صدقة جارية',artwork:art});
+ if(!told){told=true;toast('🎵 شغال: '+t)}
+}
+const seen=new WeakSet(),play=HTMLMediaElement.prototype.play;
+function watch(a){
+ if(a.tagName!=='AUDIO'||seen.has(a))return;
+ seen.add(a);
+ a.addEventListener('playing',()=>{cur=a;paint()});
+}
+HTMLMediaElement.prototype.play=function(){watch(this);return play.call(this)};
+document.addEventListener('play',e=>{if(e.target.tagName==='AUDIO'){cur=e.target;paint()}},true);
+setInterval(paint,1000);
+})();
+</script>
 </body>
 </html>
