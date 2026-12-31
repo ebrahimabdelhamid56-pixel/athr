@@ -4654,7 +4654,7 @@ HTMLMediaElement.prototype.play=function(){
 /* أثر: مشغل موحد بلوجو أثر */
 (()=>{
 if(!('mediaSession' in navigator))return;
-try{navigator.audioSession.type='playback'}catch{}
+try{navigator.audioSession.type='auto'}catch{}
 const logo=new URL('Gemini_Generated_Image.jpeg',location.href).href;
 const art=['96x96','256x256','512x512'].map(sizes=>({src:logo,sizes,type:'image/jpeg'}));
 const names={quran:'القرآن الكريم',page:'القرآن الكريم',offq:'تلاوة القرآن',qari:'تلاوات مختارة',sira:'السيرة النبوية',prophet:'قصص الأنبياء',steps:'الأذكار',zikr:'الأذكار',home:'أثر',lessons:'دروس وعبر'};
@@ -5748,7 +5748,7 @@ m.getUserMedia=c=>get_(c).catch(e=>{
 /* أثر: إصلاح المايك + أسئلة متغيرة */
 (()=>{
 /* 1) نحوّل الصوت لوضع التسجيل وقت المايك بس */
-const mode=t=>{try{navigator.audioSession.type=t}catch{}};
+const mode=()=>{try{navigator.audioSession.type='auto'}catch{}};
 const md=navigator.mediaDevices;
 if(md?.getUserMedia){
  const get_=md.getUserMedia.bind(md);
