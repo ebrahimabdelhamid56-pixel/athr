@@ -6016,5 +6016,75 @@ new MutationObserver(()=>{
 }).observe(document.documentElement,{childList:true,subtree:true});
 })();
 </script>
+<script>
+/* أثر: دايرة العد، خواتيم البقرة، مربعات الأدعية، الكتب والسيرة */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+html body.dhikr #app .circle{width:175px;height:175px;padding:12px}
+html body.dhikr #app .circle span{font-size:68px;font-weight:800}
+html body.azg #app>div:has(>button.item){display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html body.azg #app>div>button.item:not(#z){height:120px;margin:0;padding:8px;text-align:center;font-size:15px;line-height:1.7;display:flex;align-items:center;justify-content:center}
+body.srx #app .card p{font-size:20px;line-height:2.3}
+body.srx #app .card h3{font-size:22px}
+</style>`);
+
+/* خواتيم البقرة في أذكار المساء */
+const oldLoad=load;
+load=async(u,k)=>{
+ const d=await oldLoad(u,k);
+ if(!u.includes('azkar.json'))return d;
+ try{
+  const t=[];
+  for(const n of [285,286])t.push((await oldLoad(Q+`ayah/2:${n}/quran-uthmani`,'b'+n)).text+' ﴿'+n.toLocaleString('ar-EG')+'﴾');
+  const list=d['أذكار المساء'].flat().slice();
+  list.splice(1,0,{content:t.join(' '),count:1,description:'آخر آيتين من سورة البقرة'});
+  return{...d,'أذكار المساء':list};
+ }catch{return d}
+};
+/* وصوتها بالمنشاوي */
+const au=new Audio();let cur=null;
+const stop=()=>{au.pause();au.onended=null;if(cur)cur.textContent='🎧 استمع';cur=null};
+window.addEventListener('click',e=>{
+ const b=e.target.closest?.('button'),p=b?.parentElement?.previousElementSibling;
+ if(!p?.matches?.('p.zt')||!/استمع|وقف/.test(b.textContent)||!plain(p.textContent).includes('امن الرسول'))return;
+ e.stopImmediatePropagation();
+ if(cur)return stop();
+ cur=b;b.textContent='⏹ وقف';
+ const play=n=>{au.src=`https://everyayah.com/data/Minshawy_Murattal_128kbps/002${n}.mp3`;
+  au.onended=()=>n===285?play(286):stop();au.play().catch(()=>{toast('الصوت محتاج نت');stop()})};
+ play(285);
+},true);
+
+/* كتب العلم */
+const open_=u=>window.open(u,'_blank','noopener');
+const find=t=>open_('https://www.google.com/search?q='+encodeURIComponent(t+' site:shamela.ws'));
+function shelf(title,list){
+ const c=card(title);
+ list.forEach(([n,f])=>btn(n,f,'light item',c));
+ el('small','بتفتح في المتصفح ومحتاجة نت.','',c);
+ return c;
+}
+const oldBooks=V.books;
+V.books=a=>{oldBooks(a);
+ shelf('📘 كتب ابن كثير',[['تفسير ابن كثير',()=>find('تفسير ابن كثير')],['البداية والنهاية',()=>find('البداية والنهاية ابن كثير')],['قصص الأنبياء',()=>find('قصص الأنبياء ابن كثير')]]);
+ shelf('📗 الشيخ ابن باز',[['الموقع الرسمي: فتاوى وكتب',()=>open_('https://binbaz.org.sa')]]);
+ shelf('📙 كتب الفقه',[['فقه السنة',()=>find('فقه السنة سيد سابق')],['الملخص الفقهي',()=>find('الملخص الفقهي الفوزان')],['منار السبيل',()=>find('منار السبيل')]]);
+};
+const oldSira=V.sira;
+V.sira=a=>{oldSira(a);
+ $('app').prepend(shelf('📚 كتب السيرة',[['الرحيق المختوم',()=>find('الرحيق المختوم')],['سيرة ابن هشام',()=>find('السيرة النبوية ابن هشام')],['زاد المعاد',()=>find('زاد المعاد ابن القيم')]]));
+};
+
+const oldGo=go;
+go=(v,a,...r)=>{
+ stop();
+ document.body.classList.toggle('azg',v==='allzikr');
+ document.body.classList.toggle('srx',v==='sira');
+ oldGo(v,a,...r);
+};
+const k=get('keep',null);
+if(k&&['allzikr','books','sira','adhkar'].includes(k.v))go(k.v,k.a);
+})();
+</script>
 </body>
 </html>
