@@ -4081,5 +4081,115 @@ new MutationObserver(changes=>{
 }).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<script>
+/* أثر: صورة الآية والحديث */
+(()=>{
+const CMD=/(?:ممكن\s+)?(?:[إا]عمل\S*|حو[ّ]?ل\S*|صم[ّ]?م\S*|خلي\S*|عا[يو]زها)(?:\s+(?:لي|ليا|دي|ده|الآية|الاية|الآيه|الايه|الحديث|هذه|هذا))*\s+(?:ك|في\s+|على\s+)?صور[ةه]/;
+const HADITH=/^\s*(قال رسول الله|قال النبي|عن النبي|عن رسول الله|عن [أا]بي|اللهم|سبحان الله|الحمد لله|لا إله إلا الله|أستغفر الله)/;
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^ء-ي ]/g,'').replace(/\s+/g,' ').trim();
+let ayat,skip=false;
+
+async function quran(){
+ if(ayat)return ayat;
+ const d=await load(Q+'quran/quran-simple-clean');
+ return ayat=d.surahs.flatMap(s=>s.ayahs.map(a=>({ref:s.number+':'+a.numberInSurah,k:norm(a.text)})));
+}
+async function byRef(ref){
+ const a=await load(Q+`ayah/${ref}/quran-uthmani`);
+ return{title:'آية اليوم',text:`﴿${a.text}﴾`,src:`${a.surah.name} — آية ${a.numberInSurah}`};
+}
+async function classify(raw){
+ const t=raw.replace(/^\s*(قال (الله )?تعالى)\s*:?/,'').trim();
+ if(!t)return null;
+ const r=t.match(/^\[*(\d+:\d+)\]*$/);if(r)return byRef(r[1]);
+ if(HADITH.test(t))return{title:/^\s*(قال|عن)/.test(t)?'حديث اليوم':'ذِكر',text:t,src:''};
+ const k=norm(t);if(k.length<8)return null;
+ const all=await quran();
+ let found=all.find(a=>a.k===k);
+ if(!found&&k.split(' ').length>=3)found=all.filter(a=>a.k.includes(k)).sort((a,b)=>a.k.length-b.k.length)[0];
+ return found?byRef(found.ref):null;
+}
+async function previous(){
+ const c=get('chats',[]).find(x=>x.id===get('chatId',null));
+ for(const m of [...(c?.messages||[])].reverse()){
+  const ref=m.role==='assistant'&&m.content.match(/\[\[(\d+:\d+)\]\]/);
+  if(ref)return byRef(ref[1]);
+  if(m.role==='user'){const x=await classify(m.content);if(x)return x}
+ }
+ return null;
+}
+
+async function draw(x){
+ try{await document.fonts.load('60px "Amiri Quran"','بسم');await document.fonts.load('bold 50px Cairo','أثر')}catch{}
+ const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');
+ const bg=g.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#0f2f24');bg.addColorStop(1,'#2f8062');
+ g.fillStyle=bg;g.fillRect(0,0,1080,1350);
+ g.strokeStyle='#C8A24A';g.lineWidth=6;g.strokeRect(40,40,1000,1270);g.lineWidth=2;g.strokeRect(58,58,964,1234);
+ g.textAlign='center';g.direction='rtl';
+ g.fillStyle='#f3d68a';g.font='bold 62px Cairo,sans-serif';g.fillText(x.title,540,170);
+ let size=66,lines;
+ do{size-=2;g.font=`${size}px "Amiri Quran",Amiri,serif`;lines=[''];
+  x.text.split(/\s+/).forEach(w=>{const t=(lines.at(-1)+' '+w).trim();g.measureText(t).width<880?lines[lines.length-1]=t:lines.push(w)});
+ }while(lines.length*size*2>740&&size>26);
+ if(lines.length*size*2>780)return null;
+ const top=630-lines.length*size;
+ g.fillStyle='#fff';lines.forEach((l,i)=>g.fillText(l,540,top+i*size*2+size*1.3));
+ g.fillStyle='#f3d68a';g.font='34px Cairo,sans-serif';g.fillText(x.src,540,1070);
+ const logo=new Image();logo.src='Gemini_Generated_Image.jpeg';
+ try{await logo.decode();g.save();g.beginPath();g.arc(540,1155,55,0,Math.PI*2);g.clip();g.drawImage(logo,485,1100,110,110);g.restore()}catch{}
+ g.fillStyle='#fff';g.font='bold 38px Cairo,sans-serif';g.fillText('تطبيق أثر',540,1265);
+ return new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));
+}
+
+function panel(send){
+ document.getElementById('aimg')?.remove();
+ const p=el('div','','card');p.id='aimg';p.style.textAlign='center';send.after(p);
+ return p;
+}
+const show=p=>setTimeout(()=>p.scrollIntoView({behavior:'smooth',block:'end'}),100);
+
+async function make(send,x){
+ const p=panel(send);el('p','⏳ بنجهز الصورة...','',p);
+ const blob=await draw(x);if(!p.isConnected)return;
+ p.textContent='';
+ if(!blob)return void el('p','النص طويل على صورة واحدة، ابعت جزء أقصر.','',p);
+ const img=el('img','','',p);img.src=URL.createObjectURL(blob);img.style.cssText='width:100%;border-radius:14px';
+ img.onload=()=>show(p);
+ if(x.title==='حديث اليوم')el('p','اتأكد من صحة الحديث قبل ما تنشره.','',p);
+ btn('📤 مشاركة / حفظ',async()=>{
+  const file=new File([blob],'athar.jpg',{type:'image/jpeg'});
+  if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
+  const a=document.createElement('a');a.href=img.src;a.download='athar.jpg';document.body.append(a);a.click();a.remove();
+ },'gold item',p);
+ btn('✖ إغلاق',()=>p.remove(),'light item',p);
+}
+
+document.addEventListener('click',async e=>{
+ const send=e.target.closest('button'),q=send?.previousElementSibling;
+ if(!q?.matches?.('textarea[placeholder^="اكتب سؤالك"]'))return;
+ if(skip){skip=false;return}
+ document.getElementById('aimg')?.remove();
+ const t=q.value.trim(),wants=CMD.test(t)&&!t.includes('حكم');
+ const maybe=t.split(/\s+/).length>=3&&!/[؟?]/.test(t)&&!/^(ما|هل|كيف|متى|لماذا|ليه|ازاي|إزاي|ايه|إيه|حكم)\s/.test(t);
+ if(!wants&&!maybe)return;
+ e.stopPropagation();
+ const normal=()=>{if(send.isConnected){skip=true;send.click()}};
+ try{
+  if(wants){
+   const rest=t.replace(CMD,'').replace(/^[\s:،\-]+|[\s:،\-]+$/g,'').replace(/^(دي|ده)$/,'');
+   const x=rest?await classify(rest):await previous();
+   if(!x)return toast('ابعت آية أو حديث أو ذكر بس. ولو آية، اتأكد من نصها');
+   q.value='';return make(send,x);
+  }
+  const x=await classify(t);
+  if(!x)return normal();
+  const p=panel(send);el('p','تحب أعملها لك صورة؟','',p);
+  btn('🖼️ أيوه، اعملها صورة',()=>{q.value='';make(send,x)},'gold item',p);
+  btn('💬 لا، ابعتها للـ AI',()=>{p.remove();normal()},'light item',p);
+  show(p);
+ }catch{wants?toast('محتاج نت عشان أجهز الصورة'):normal()}
+},true);
+})();
+</script>
 </body>
 </html>
