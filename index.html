@@ -4365,5 +4365,37 @@ document.addEventListener('click',e=>{
 },true);
 })();
 </script>
+<script>
+/* أثر: اختيار الآية أو الحديث تلقائي للصورة */
+(()=>{
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي');
+const TOPICS={'صبر':'2:153','رزق':'65:3','فرج':'94:5','هم':'94:5','حزن':'9:40','دعا':'2:186','توب':'39:53','رحم':'39:53','شكر':'14:7','والد':'17:23','ام':'17:23','طمان':'13:28','توكل':'65:3'};
+const AYAT=['94:5','2:153','2:186','13:28','39:53','14:7','65:3','2:152'];
+const HADITH=['قال رسول الله ﷺ: «الكلمة الطيبة صدقة» متفق عليه','قال رسول الله ﷺ: «إنما الأعمال بالنيات» متفق عليه','قال رسول الله ﷺ: «من سلك طريقًا يلتمس فيه علمًا سهّل الله له به طريقًا إلى الجنة» رواه مسلم','قال رسول الله ﷺ: «لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه» متفق عليه'];
+const ZIKR=['سبحان الله وبحمده، سبحان الله العظيم'];
+const SKIP=new Set('اعمل اعملي اعمللي اعملها اعملهالي لي ليا صوره كصوره في ايه حديث ذكر او و ابعتها ابعتهالي وابعتها وابعتهالي هات عايز عاوز ممكن لو سمحت انت صمم صممي'.split(' '));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+window.addEventListener('click',e=>{
+ const send=e.target.closest('button'),q=send?.previousElementSibling;
+ if(!q?.matches?.('textarea[placeholder^="اكتب سؤالك"]'))return;
+ const t=norm(q.value.trim());
+ if(!t||/حكم|[؟?]/.test(t))return;
+ const chat=get('chats',[]).find(c=>c.id===get('chatId',null));
+ const before=norm((chat?.messages||[]).slice(-4).map(m=>m.content).join(' '));
+ const dunno=/^(مش عارف|معرفش|اختار|اي حاجه|علي ذوقك|انت اختار)/.test(t)&&before.includes('صور');
+ const asks=/صوره/.test(t)&&/اعمل|صمم|هات|ابعت|عايز|عاوز/.test(t);
+ if(!dunno&&!asks)return;
+ const rest=t.replace(/[^ء-ي ]/g,' ').split(/\s+/).filter(w=>w&&!SKIP.has(w));
+ const about=rest[0]==='عن';
+ if(!dunno&&rest.length&&!about)return;
+ if(!dunno&&!rest.length&&!/ايه|حديث|ذكر/.test(t)&&before)return;
+ const all=dunno?before:t;
+ const topic=about&&Object.keys(TOPICS).find(k=>rest.slice(1).some(w=>w.replace(/^(ال|لل)/,'').startsWith(k)));
+ const text=all.includes('حديث')&&!all.includes('ايه')?pick(HADITH):all.includes('ذكر')?pick(ZIKR):(topic?TOPICS[topic]:pick(AYAT));
+ q.value='اعملها صورة: '+text;
+},true);
+})();
+</script>
 </body>
 </html>
