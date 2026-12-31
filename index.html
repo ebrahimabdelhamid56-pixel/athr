@@ -5715,7 +5715,7 @@ async function start(q,b){
    if((r.spoke&&r.quiet>1.6)||(!r.spoke&&r.time>7))finish();
   };
   r.max=setTimeout(()=>rec===r&&finish(),45000);
- }catch{cancel();toast('اسمح للتطبيق يستخدم المايك')}
+ }catch(e){cancel();toast('خطأ المايك: '+e.name+' | '+e.message)}
 }
 
 function add(){
