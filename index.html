@@ -4257,5 +4257,46 @@ document.addEventListener('click',e=>{
 paint();
 })();
 </script>
+<script>
+/* أثر: نفس حركة بند AI لكل البنود + زرار النسخ */
+(()=>{
+const I='html #app button.item.light:not(.aibtn)';
+const delays=Array.from({length:12},(_,i)=>`${I}:nth-of-type(${i+1}){animation-delay:${i*70}ms}`).join('');
+document.head.insertAdjacentHTML('beforeend',`<style>
+${I}{overflow:hidden;isolation:isolate;background:linear-gradient(135deg,#17382a,#45602f)!important;color:#fff!important;border:2px solid #1f5a45!important;border-radius:22px!important}
+${I} :is(div,small){color:#fff}
+${I}::before,${I}::after{content:'';position:absolute;pointer-events:none}
+${I}::before{bottom:0;left:0;width:30%;height:2px;background:linear-gradient(90deg,transparent,#f3d68a,transparent);transform:translateX(-100%)}
+${I}::after{top:-20%;bottom:-20%;left:0;width:35%;background:linear-gradient(90deg,transparent,#ffffff26,transparent);transform:translateX(-200%) skewX(-20deg)}
+@media(prefers-reduced-motion:no-preference){
+${I}{animation:allin .55s cubic-bezier(.22,1,.36,1) backwards}
+${delays}
+${I}::before{animation:allline 3s linear infinite}
+${I}::after{animation:allshine 4s ease-in-out infinite}
+}
+@keyframes allin{from{opacity:0;transform:translateY(24px)}}
+@keyframes allline{to{transform:translateX(450%)}}
+@keyframes allshine{0%,55%{transform:translateX(-200%) skewX(-20deg)}100%{transform:translateX(450%) skewX(-20deg)}}
+</style>`);
+
+/* زرار النسخ تحت رد الـ AI */
+function addCopy(){
+ if(!$('app').querySelector('textarea[placeholder^="اكتب سؤالك"]'))return;
+ $('app').querySelectorAll('.card > small').forEach(s=>{
+  const c=s.parentElement;
+  if(c.dataset.copy)return;
+  c.dataset.copy='1';
+  const b=btn('📋 نسخ',async()=>{
+   const text=[...c.querySelectorAll(':scope > p')].map(p=>p.textContent).join('\n\n');
+   try{await navigator.clipboard.writeText(text);toast('تم النسخ ✓')}
+   catch{toast('تعذر النسخ')}
+  },'light',c);
+  b.style.cssText='font-size:13px;padding:6px 12px';
+ });
+}
+new MutationObserver(addCopy).observe(document.body,{childList:true,subtree:true});
+addCopy();
+})();
+</script>
 </body>
 </html>
