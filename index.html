@@ -4481,5 +4481,52 @@ V.tasbih=a=>{
 if(get('keep',null)?.v==='tasbih')go('tasbih');
 })();
 </script>
+<script>
+/* أثر: أماكني المحفوظة */
+(()=>{
+const NAME='📍 أماكني المحفوظة';
+const url=p=>`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+
+V.spots=()=>{
+ el('h2',NAME);
+ const add=card('احفظ مكانك دلوقتي');
+ const name=el('input','','',add);name.placeholder='اسم المكان (مثلًا: باب المترو)';
+ const row=el('div','','row',add);
+ ['محطة المترو','الموقف','العربية'].forEach(n=>btn(n,()=>name.value=n,'light',row));
+ const save=btn('📍 احفظ مكاني هنا',()=>{
+  if(!navigator.geolocation)return toast('الموبايل مش بيدعم تحديد الموقع');
+  save.disabled=true;save.textContent='⏳ بنحدد مكانك...';
+  navigator.geolocation.getCurrentPosition(p=>{
+   const c=p.coords;
+   set('spots',[{id:Date.now(),n:name.value.trim()||'مكان محفوظ',lat:c.latitude,lon:c.longitude,acc:Math.round(c.accuracy)},...get('spots',[])]);
+   toast(c.accuracy>50?'اتحفظ، بس الدقة ضعيفة. اقف في مكان مفتوح واحفظ تاني':'تم حفظ المكان ✓');
+   go('spots');
+  },e=>{
+   save.disabled=false;save.textContent='📍 احفظ مكاني هنا';
+   toast(e.code===1?'اسمح للموقع يوصل لمكانك من الإعدادات':'مقدرتش أحدد المكان، اطلع في مكان مفتوح وجرب تاني');
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+ },'gold item',add);
+
+ const list=get('spots',[]);
+ if(!list.length)return void el('p','لسه محفظتش أي مكان.');
+ list.forEach(x=>{
+  const c=card(x.n);
+  el('small',`${new Date(x.id).toLocaleString('ar-EG')} (دقة ${x.acc} متر تقريبًا)`,'',c);
+  btn('🚶 ارجعني للمكان ده',()=>window.open(`https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lon}&travelmode=walking`,'_blank','noopener'),'gold item',c);
+  btn('🗺️ شوفه على الخريطة',()=>window.open(url(x),'_blank','noopener'),'light item',c);
+  btn('📤 ابعت المكان لحد',async()=>{
+   const text=x.n+'\n'+url(x);
+   try{await navigator.share({text})}catch(e){if(e.name!=='AbortError'){navigator.clipboard?.writeText(text);toast('تم النسخ')}}
+  },'light item',c);
+  btn('🗑️ حذف',()=>{if(confirm('تحذف المكان؟')){set('spots',get('spots',[]).filter(s=>s.id!==x.id));go('spots')}},'light item',c);
+ });
+};
+
+const oldLinks=links;
+links=()=>{const c=oldLinks();btn(NAME,()=>go('spots'),'light item',c);return c};
+const v=get('keep',null);
+if(v&&['spots','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
