@@ -4414,5 +4414,72 @@ window.addEventListener('click',e=>{
 },true);
 })();
 </script>
+<script>
+/* أثر: المسبحة الفاخرة */
+(()=>{
+const S='html body #app .card.sbh';
+document.head.insertAdjacentHTML('beforeend',`<style>
+${S}{position:relative;overflow:hidden;isolation:isolate;text-align:center;background:linear-gradient(160deg,#0b241b,#174534 55%,#0b241b)!important;border:2px solid #c8a24a!important;border-radius:30px;color:#fff;box-shadow:0 18px 40px #0b241b66}
+${S}::before{content:'';position:absolute;z-index:-1;width:150%;aspect-ratio:1;left:-25%;top:-10%;background:repeating-conic-gradient(#f3d68a12 0 6deg,transparent 6deg 20deg);border-radius:50%}
+${S} h3{color:#f3d68a;font-size:22px}
+${S} select{background:#ffffff14;color:#fff;border:1px solid #c8a24a88;border-radius:16px;text-align:center;text-align-last:center}
+${S}>button{background:#ffffff10;color:#f3d68a;border:1px solid #c8a24a66;border-radius:16px}
+${S}>button.gold{background:linear-gradient(135deg,#f6e0a0,#b98f2f);color:#14281f}
+.sbwrap{position:relative;width:min(100%,320px);aspect-ratio:1;margin:14px auto}
+.sbwrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sbwrap .bd{fill:#ffffff1f;stroke:#c8a24a66;transform-box:fill-box;transform-origin:center;transition:transform .3s cubic-bezier(.34,1.8,.64,1),fill .3s}
+.sbwrap .bd.on{fill:url(#sbg);transform:scale(1.18)}
+.sbwrap .arc{fill:none;stroke:#f3d68a;stroke-width:4;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .4s}
+html body #app .sbwrap .counter{position:absolute;inset:17%;width:66%;height:66%;margin:0;border:3px solid #c8a24a;background:radial-gradient(circle at 35% 28%,#2f7a5c,#0e3023 70%);color:#fff;font-size:clamp(40px,14vw,64px);text-shadow:0 0 18px #f3d68a99;box-shadow:inset 0 0 30px #0008,0 0 30px #c8a24a55}
+.sbfx{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+${S}{animation:sbin .8s cubic-bezier(.22,1,.36,1)!important}
+${S}::before{animation:sbturn 40s linear infinite}
+}
+@keyframes sbin{from{opacity:0;transform:translateY(40px) scale(.94)}}
+@keyframes sbturn{to{transform:rotate(360deg)}}
+</style>`);
+
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function fx(w,size,css,frames,ms){
+ const s=document.createElement('span');s.className='sbfx';
+ s.style.cssText=`width:${size}px;height:${size}px;margin:${-size/2}px;${css}`;
+ w.append(s);s.animate(frames,{duration:ms,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'}).onfinish=()=>s.remove();
+}
+function burst(w,count,far){
+ const r=w.clientWidth;
+ fx(w,r*.66,'border:2px solid #f3d68a',[{opacity:.9,transform:'scale(1)'},{opacity:0,transform:'scale(1.5)'}],700);
+ for(let i=0;i<count;i++){
+  const a=Math.random()*6.28,d=r*(.34+Math.random()*far);
+  fx(w,4+Math.random()*5,'background:#f3d68a',[{opacity:1,transform:`translate(${Math.cos(a)*r*.3}px,${Math.sin(a)*r*.3}px)`},{opacity:0,transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) scale(.2)`}],800);
+ }
+}
+
+const old=V.tasbih;
+V.tasbih=a=>{
+ old(a);
+ const b=$('app').querySelector('.counter');if(!b)return;
+ b.closest('.card').classList.add('sbh');
+ const w=document.createElement('div');w.className='sbwrap';b.before(w);
+ const beads=Array.from({length:33},(_,i)=>{const t=i/33*6.283-1.5708;return `<circle class="bd" cx="${150+136*Math.cos(t)}" cy="${150+136*Math.sin(t)}" r="8.5"/>`}).join('');
+ w.innerHTML=`<svg viewBox="0 0 300 300"><defs><radialGradient id="sbg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff6cf"/><stop offset=".5" stop-color="#e0b855"/><stop offset="1" stop-color="#8d6a1c"/></radialGradient></defs>${beads}<circle class="arc" cx="150" cy="150" r="114" stroke-dasharray="716.3"/></svg>`;
+ w.append(b);
+ let last=null;
+ const paint=()=>{
+  const n=parseInt(b.textContent)||0;if(n===last)return;
+  const tapped=last!==null&&n>last;last=n;
+  const lit=n?(n%33||33):0,target=get('target',100),done=target?(n?(n%target||target):0)/target:0;
+  w.querySelectorAll('.bd').forEach((c,i)=>c.classList.toggle('on',i<lit));
+  w.querySelector('.arc').style.strokeDashoffset=716.3*(1-done);
+  if(!tapped||calm())return;
+  const big=n%33===0||(target&&n%target===0);
+  burst(w,big?40:7,big?.4:.16);
+ };
+ new MutationObserver(paint).observe(b,{childList:true,characterData:true,subtree:true});
+ paint();
+};
+if(get('keep',null)?.v==='tasbih')go('tasbih');
+})();
+</script>
 </body>
 </html>
