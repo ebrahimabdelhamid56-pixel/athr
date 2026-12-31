@@ -4635,5 +4635,21 @@ window.addEventListener('click',e=>{
 audio.addEventListener('play',close);
 })();
 </script>
+<script>
+/* أثر: اللوجو على شاشة القفل */
+(()=>{
+if(!('mediaSession' in navigator))return;
+const art=[{src:new URL('Gemini_Generated_Image.jpeg',location.href).href,sizes:'512x512',type:'image/jpeg'}];
+const play=HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play=function(){
+ if(this.tagName==='AUDIO'&&!this.muted){
+  const paint=()=>{const m=navigator.mediaSession.metadata;
+   navigator.mediaSession.metadata=new MediaMetadata({title:m?.title||'أثر | صدقة جارية',artist:'تطبيق أثر',artwork:art})};
+  this.addEventListener('playing',paint,{once:true});
+ }
+ return play.call(this);
+};
+})();
+</script>
 </body>
 </html>
