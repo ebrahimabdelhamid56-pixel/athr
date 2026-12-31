@@ -4758,5 +4758,311 @@ const v=get('keep',null);
 if(v&&['radar','more','home'].includes(v.v))go(v.v,v.a);
 })();
 </script>
+<script>
+/* أثر: نوافذ وتنزيل بشكل فاخر */
+(()=>{
+const M='html body .modal .card';
+document.head.insertAdjacentHTML('beforeend',`<style>
+html body .modal{background:#06160fcc;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+${M}{position:relative;isolation:isolate;text-align:center;color:#fff;background:linear-gradient(160deg,#0f2f24,#245c43)!important;border:2px solid #c8a24a!important;border-radius:30px;box-shadow:0 24px 60px #000a,0 0 30px #c8a24a55}
+${M} :is(h2,h3){color:#f3d68a}
+${M} button.gold,.lux-btn{position:relative;overflow:hidden;background:linear-gradient(135deg,#f6e0a0,#b98f2f)!important;color:#14281f!important;border:0!important;border-radius:18px!important;text-align:center}
+${M} button.gold::after,.lux-btn::after{content:'';position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(90deg,transparent,#fff9,transparent);transform:translateX(-200%) skewX(-20deg);pointer-events:none}
+html body .modal .card button.light{background:#ffffff14!important;color:#fff!important;border:1px solid #ffffff40!important;text-align:center}
+.card.lux-dl{border:2px solid #c8a24a!important;text-align:center;box-shadow:0 12px 30px #1f5a4533}
+#dl-bar{-webkit-appearance:none;appearance:none;width:100%;height:16px;border:0;border-radius:20px;overflow:hidden;background:#1f5a4522}
+#dl-bar::-webkit-progress-bar{background:#1f5a4522}
+#dl-bar::-webkit-progress-value{background:linear-gradient(90deg,#1f5a45,#c8a24a,#f6e0a0);border-radius:20px;transition:width .5s}
+.upx h2{color:#f3d68a}
+.upx .spin{box-shadow:0 0 40px #c8a24a66}
+@media(prefers-reduced-motion:no-preference){
+html body .modal{animation:lxfade .4s ease both}
+${M}{animation:lxpop .7s cubic-bezier(.22,1,.36,1) both!important}
+${M}>*{animation:lxup .6s cubic-bezier(.22,1,.36,1) .2s backwards}
+${M}>h3{animation:lxup .6s .1s backwards,lxbeat 2.4s ease-in-out 1s infinite}
+${M} button.gold::after,.lux-btn::after{animation:lxshine 2.8s ease-in-out infinite}
+.card.lux-dl>h3{animation:lxbeat 2.4s ease-in-out infinite}
+.upx .spin{animation:turn .9s linear infinite,lxbeat 1.8s ease-in-out infinite alternate}
+}
+@keyframes lxfade{from{opacity:0}}
+@keyframes lxpop{from{opacity:0;transform:translateY(80px) scale(.8)}}
+@keyframes lxup{from{opacity:0;transform:translateY(20px)}}
+@keyframes lxbeat{50%{transform:scale(1.07)}}
+@keyframes lxshine{0%,45%{transform:translateX(-200%) skewX(-20deg)}100%{transform:translateX(500%) skewX(-20deg)}}
+</style>`);
+
+function decorate(){
+ const c=$('dl-bar')?.closest('.card');
+ if(c&&!c.classList.contains('lux-dl')){
+  c.classList.add('lux-dl');
+  c.querySelector('button.gold')?.classList.add('lux-btn');
+ }
+}
+new MutationObserver(decorate).observe(document.body,{childList:true,subtree:true});
+decorate();
+})();
+</script>
+<script>
+/* أثر: طوارئ الطريق + QR */
+(()=>{
+/* ===== طوارئ الطريق ===== */
+const oldRadar=V.radar;
+V.radar=a=>{oldRadar(a);
+ const c=card('🚗 سفر وطوارئ الطريق');
+ [['🔧 أقرب ميكانيكي','ميكانيكي سيارات'],['🛞 أقرب كاوتش','محل كاوتش'],['☕ أقرب كافيه','كافيه'],['🍽️ أقرب مطعم','مطعم'],['🚓 أقرب قسم شرطة','قسم شرطة']]
+ .forEach(([t,w])=>btn(t,()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(w),'_blank','noopener'),'light item',c));
+};
+
+/* ===== QR ===== */
+const NAME='🔳 QR أثر';
+const libs={};
+const lib=u=>libs[u]??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete libs[u];s.remove();no()};document.head.append(s)});
+let stream=null,turn=0,facing='environment';
+const stop=()=>{turn++;stream?.getTracks().forEach(t=>t.stop());stream=null};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('تم النسخ ✓')}catch{toast('تعذر النسخ')}};
+const open_=u=>window.open(u,'_blank','noopener');
+
+function result(box,text){
+ box.textContent='';const c=el('div','','card',box);
+ el('h3','✅ قرينا الكود','',c);el('p',text,'',c).style.wordBreak='break-all';
+ if(/^WIFI:/i.test(text)){
+  const f=k=>(text.slice(5).match(new RegExp('(?:^|;)'+k+':((?:\\\\.|[^;])*)'))?.[1]||'').replace(/\\(.)/g,'$1');
+  const s=f('S'),p=f('P');el('p','الشبكة: '+s,'',c);el('p','الباسورد: '+(p||'بدون'),'',c);
+  btn('📋 نسخ اسم الشبكة',()=>copy(s),'light item',c);
+  if(p)btn('📋 نسخ الباسورد',()=>copy(p),'gold item',c);
+  return;
+ }
+ if(/^tel:/i.test(text))btn('📞 اتصال',()=>location.href=text,'gold item',c);
+ else if(/^geo:/i.test(text))btn('🗺️ افتح الخريطة',()=>open_('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(text.slice(4).split('?')[0])),'gold item',c);
+ else if(/^https?:\/\//i.test(text)){
+  el('small','اتأكد من الرابط قبل ما تفتحه.','',c);
+  btn('🔗 افتح الرابط',()=>open_(text),'gold item',c);
+ }
+ btn('📋 نسخ',()=>copy(text.replace(/^tel:/i,'')),'light item',c);
+}
+
+async function scan(box){
+ stop();const my=turn;box.textContent='⏳ بنفتح الكاميرا...';
+ try{
+  await lib('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js');
+  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});
+  if(my!==turn||!box.isConnected)return s.getTracks().forEach(t=>t.stop());
+  stream=s;box.textContent='';
+  const w=el('div','','qrcam',box),v=el('video','','',w);el('i','','',w);
+  v.muted=v.playsInline=true;v.srcObject=s;await v.play();
+  btn('🔄 بدّل الكاميرا',()=>{facing=facing==='user'?'environment':'user';scan(box)},'light item',box);
+  const track=s.getVideoTracks()[0];let on=false;
+  if(track.getCapabilities?.().torch)btn('🔦 الفلاش',()=>track.applyConstraints({advanced:[{torch:on=!on}]}),'light item',box);
+  btn('⏹ إيقاف',()=>{stop();box.textContent=''},'light item',box);
+  const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});
+  const tick=()=>{
+   if(my!==turn)return;
+   if(!v.isConnected)return stop();
+   if(v.videoWidth){
+    const k=Math.min(1,640/v.videoWidth);c.width=v.videoWidth*k;c.height=v.videoHeight*k;
+    g.drawImage(v,0,0,c.width,c.height);
+    const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    if(r?.data){stop();navigator.vibrate?.(200);return result(box,r.data)}
+   }
+   setTimeout(tick,200);
+  };tick();
+ }catch{if(my===turn){stop();box.textContent='مقدرتش أفتح الكاميرا. اسمح للموقع بيها، واتأكد من النت.'}}
+}
+
+async function make(box,text){
+ box.textContent='⏳';
+ try{
+  await lib('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
+  qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+  const q=qrcode(0,'M');q.addData(text);q.make();
+  const n=q.getModuleCount(),k=Math.floor(1000/(n+8)),c=document.createElement('canvas');
+  c.width=c.height=k*(n+8);const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#14382a';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*k,(y+4)*k,k,k);
+  const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));
+  box.textContent='';const d=el('div','','card',box),img=el('img','','',d);
+  img.src=URL.createObjectURL(blob);img.style.cssText='width:100%;border-radius:18px';
+  btn('⬇️ تحميل PNG',()=>{const a=document.createElement('a');a.href=img.src;a.download='athar-qr.png';document.body.append(a);a.click();a.remove()},'gold item',d);
+  btn('📤 مشاركة',()=>{const f=new File([blob],'athar-qr.png',{type:'image/png'});
+   if(!navigator.canShare?.({files:[f]}))return toast('المشاركة مش مدعومة هنا');
+   navigator.share({files:[f]}).catch(()=>{})},'light item',d);
+  d.scrollIntoView({behavior:'smooth'});
+ }catch{box.textContent='تعذر إنشاء الكود. اتأكد من النت أو قصّر النص.'}
+}
+
+function intl(v){
+ let n=v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'').replace(/^00/,'+');
+ if(/^01\d{9}$/.test(n))n='+2'+n;else if(/^20\d{10}$/.test(n))n='+'+n;
+ return n;
+}
+
+V.qr=()=>{
+ el('h2',NAME);const tabs=el('div','','row'),body=el('div','');
+ let t1,t2;
+ const pick=isScan=>{
+  stop();body.textContent='';t1.className=isScan?'gold':'light';t2.className=isScan?'light':'gold';
+  if(isScan){const out=el('div','','',body);btn('📷 ابدأ المسح',()=>scan(out),'gold item',body);body.append(out);return}
+  const c=el('div','','card',body),i=el('input','','',c);i.placeholder='رقم، رابط، أو أي نص';
+  const out=el('div','','',body);
+  const need=f=>()=>i.value.trim()?make(out,f(i.value.trim())):toast('اكتب الأول');
+  btn('📞 QR اتصال',need(v=>'tel:'+intl(v)),'light item',c);
+  btn('💬 QR واتساب',need(v=>'https://wa.me/'+intl(v).replace('+','')),'light item',c);
+  btn('✍️ QR رابط أو نص',need(v=>v),'light item',c);
+  const loc=(lat,lon)=>make(out,`https://maps.google.com/?q=${lat},${lon}`);
+  btn('📍 QR موقعي الحالي',()=>navigator.geolocation?.getCurrentPosition(p=>loc(p.coords.latitude,p.coords.longitude),()=>toast('اسمح بالوصول للموقع'),{enableHighAccuracy:true,timeout:15000}),'light item',c);
+  get('spots',[]).slice(0,5).forEach(s=>btn('⭐ QR لـ '+s.n,()=>loc(s.lat,s.lon),'light item',c));
+ };
+ t1=btn('📷 مسح كود',()=>pick(true),'gold',tabs);
+ t2=btn('✨ إنشاء كود',()=>pick(false),'light',tabs);
+ pick(true);
+};
+document.head.insertAdjacentHTML('beforeend',`<style>
+.qrcam{position:relative;overflow:hidden;border-radius:24px;border:3px solid #c8a24a;aspect-ratio:1}
+.qrcam video{width:100%;height:100%;object-fit:cover}
+.qrcam i{position:absolute;left:8%;right:8%;top:8%;height:3px;background:#f3d68a;box-shadow:0 0 16px #f3d68a}
+@media(prefers-reduced-motion:no-preference){.qrcam i{animation:qrline 2s ease-in-out infinite alternate}}
+@keyframes qrline{to{transform:translateY(min(70vw,600px))}}
+</style>`);
+
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+const oldLinks=links;links=()=>{const c=oldLinks();btn(NAME,()=>go('qr'),'light item',c);return c};
+const v=get('keep',null);
+if(v&&['qr','radar','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
+<script>
+/* أثر: اختبار التجويد والسيرة */
+(()=>{
+const NAME='🎓 اختبر نفسك';
+/* السؤال، المثال، الآية، الصح، غلط، غلط، السبب */
+const T=[
+['ما حكم النون الساكنة هنا؟','مَن يَقُولُ','2:8','إدغام بغنة','إظهار','إخفاء','جاء بعد النون ياء من حروف «ينمو».'],
+['ما حكم النون الساكنة هنا؟','مِنۢ بَعْدِ','2:27','إقلاب','إظهار','إدغام','بعد النون باء، فتقلب ميمًا مع الغنة.'],
+['ما حكم النون الساكنة هنا؟','مَنْ ءَامَنَ','2:62','إظهار حلقي','إخفاء','إقلاب','بعد النون همزة من حروف الحلق.'],
+['ما حكم النون الساكنة هنا؟','مِن قَبْلِكَ','2:4','إخفاء حقيقي','إظهار','إدغام','القاف من حروف الإخفاء.'],
+['ما حكم النون الساكنة هنا؟','مِن رَّبِّهِمْ','2:5','إدغام بغير غنة','إدغام بغنة','إقلاب','الراء واللام إدغامهما بغير غنة.'],
+['ما حكم الميم الساكنة هنا؟','تَرْمِيهِم بِحِجَارَةٍ','105:4','إخفاء شفوي','إظهار شفوي','إدغام شفوي','الميم الساكنة بعدها باء.'],
+['ما حكم الميم الساكنة هنا؟','أَطْعَمَهُم مِّن جُوعٍ','106:4','إدغام شفوي','إخفاء شفوي','إظهار شفوي','الميم الساكنة بعدها ميم.'],
+['ما حكم الميم الساكنة هنا؟','لَهُمْ فِيهَا','2:25','إظهار شفوي','إخفاء شفوي','إدغام شفوي','الفاء ليست باء ولا ميمًا.']];
+const T2=[
+['ما نوع المد؟','قَالَ','2:30','مد طبيعي','مد متصل','مد لازم','ألف قبلها فتحة بلا همز أو سكون بعدها.'],
+['ما نوع المد؟','جَآءَ','110:1','مد واجب متصل','مد جائز منفصل','مد طبيعي','حرف المد والهمزة في كلمة واحدة.'],
+['ما نوع المد؟','إِنَّآ أَعْطَيْنَٰكَ','108:1','مد جائز منفصل','مد واجب متصل','مد لازم','المد آخر كلمة والهمزة أول التالية.'],
+['ما نوع المد؟','ٱلضَّآلِّينَ','1:7','مد لازم','مد عارض للسكون','مد طبيعي','بعد المد سكون أصلي (لام مشددة).'],
+['ما الحكم عند الوقف على آخر الكلمة؟','ٱلْفَلَقِ','113:1','قلقلة','غنة','إخفاء','القاف من حروف «قطب جد».'],
+['أي مجموعة هي حروف القلقلة؟','','','قطب جد','يرملون','خص ضغط قظ','حروف القلقلة خمسة: ق ط ب ج د.'],
+['لام لفظ الجلالة هنا؟','قَالَ ٱللَّهُ','5:119','مفخمة','مرققة','ساكنة','سبقها فتح.'],
+['لام لفظ الجلالة هنا؟','بِسْمِ ٱللَّهِ','1:1','مرققة','مفخمة','ساكنة','سبقها كسر.'],
+['ما حكم الراء؟','رَبِّ','1:2','تفخيم','ترقيق','قلقلة','الراء مفتوحة.'],
+['ما حكم الراء؟','رِجَالٌ','24:37','ترقيق','تفخيم','إقلاب','الراء مكسورة.']];
+const T3=[
+['من أين تخرج الباء؟','','','الشفتان','الحلق','طرف اللسان','تخرج بانطباق الشفتين.'],
+['من أين تخرج القاف؟','','','أقصى اللسان','وسط اللسان','أقصى الحلق','أقصى اللسان مع ما فوقه من الحنك.'],
+['أي مجموعة هي حروف الهمس؟','','','فحثه شخص سكت','قطب جد','خص ضغط قظ','الهمس جريان النفس مع الحرف.'],
+['أي مجموعة هي حروف الاستعلاء؟','','','خص ضغط قظ','فحثه شخص سكت','يرملون','يرتفع اللسان عند نطقها.'],
+['ما نوع الإدغام؟','أَثْقَلَت دَّعَوَا','7:189','متجانسين','متماثلين','متقاربين','التاء والدال من مخرج واحد بصفات مختلفة.'],
+['ما نوع الإدغام؟','ٱضْرِب بِّعَصَاكَ','2:60','متماثلين','متجانسين','متقاربين','الحرفان متطابقان (باء وباء).'],
+['ما نوع الإدغام؟','نَخْلُقكُّم','77:20','متقاربين','متماثلين','متجانسين','القاف والكاف متقاربتان.'],
+['علامة «مـ» في المصحف تعني؟','','','وقف لازم','وقف ممنوع','وقف جائز','يلزم الوقف عندها.'],
+['علامة «لا» في المصحف تعني؟','','','لا تقف','وقف لازم','الوقف أولى','علامة النهي عن الوقف.'],
+['الوقف التام هو الوقف على ما؟','','','تم معناه ولم يتعلق بما بعده','تعلق بما بعده لفظًا','لم يتم معناه','لا يتعلق بما بعده لفظًا ولا معنى.']];
+const s=(q,a,b,c,w)=>[q,'','',a,b,c,w];
+const TRACKS={tajweed:{t:'📖 التجويد',l:[T,T2,T3]},sira:{t:'🕌 السيرة',l:[
+[s('في أي عام ولد النبي ﷺ؟','عام الفيل','عام الحزن','عام الفتح','ولد بمكة عام الفيل.'),s('من مرضعته ﷺ المشهورة؟','حليمة السعدية','أم أيمن','خديجة','أرضعته حليمة في بني سعد.'),s('أين نزل عليه الوحي أول مرة؟','غار حراء','غار ثور','المسجد الأقصى','نزل جبريل بغار حراء.'),s('من أول زوجاته ﷺ؟','خديجة','عائشة','حفصة','تزوج خديجة قبل البعثة.'),s('من كفله بعد جده؟','أبو طالب','العباس','حمزة','كفله عمه أبو طالب.')],
+[s('إلى أين كانت الهجرة الأولى؟','الحبشة','المدينة','الطائف','هاجر بعض الصحابة إلى النجاشي.'),s('من رافقه ﷺ في الهجرة؟','أبو بكر','عمر','علي','صاحبه في الغار.'),s('في أي سنة كانت غزوة بدر؟','2 هـ','3 هـ','5 هـ','كانت في رمضان سنة 2 هـ.'),s('من أشار بحفر الخندق؟','سلمان الفارسي','خالد بن الوليد','سعد بن معاذ','أشار به سلمان.'),s('من استشهد من أعمامه في أحد؟','حمزة','العباس','أبو طالب','استشهد حمزة رضي الله عنه.')],
+[s('في أي سنة كان صلح الحديبية؟','6 هـ','8 هـ','4 هـ','وبعده بعامين فتح مكة.'),s('متى كان فتح مكة؟','8 هـ','6 هـ','10 هـ','في رمضان سنة 8.'),s('متى كانت حجة الوداع؟','10 هـ','9 هـ','11 هـ','قبل وفاته بأشهر.'),s('كم كان عمره ﷺ عند وفاته؟','63 سنة','60 سنة','65 سنة','توفي وعمره ثلاث وستون.'),s('آخر غزوة قادها ﷺ؟','تبوك','حنين','خيبر','تبوك سنة 9 هـ.')]]}};
+const LV=['مبتدئ','متوسط','متقن'];
+const au=new Audio();let rec=null,mic=null,ear=null,track='tajweed';
+const stop=()=>{au.pause();if(rec?.state==='recording')rec.stop();mic?.getTracks().forEach(t=>t.stop());mic=null;ear?.abort();ear=null};
+const data=()=>get('quiz',{best:{},wrong:{}});
+const norm=x=>plain(x).replace(/ة/g,'ه').replace(/ى/g,'ي');
+const sound=ref=>{const [a,b]=ref.split(':').map(n=>n.padStart(3,'0'));au.src=`https://everyayah.com/data/Husary_128kbps/${a}${b}.mp3`;au.play().catch(()=>toast('الصوت محتاج نت'))};
+
+async function record(b,box){
+ if(rec?.state==='recording')return rec.stop();
+ try{
+  au.pause();mic=await navigator.mediaDevices.getUserMedia({audio:true});
+  if(!b.isConnected)return stop();
+  const parts=[];rec=new MediaRecorder(mic);
+  rec.ondataavailable=e=>parts.push(e.data);
+  rec.onstop=()=>{mic?.getTracks().forEach(t=>t.stop());mic=null;b.textContent='🎙️ ردّد تاني';
+   box.textContent='';const a=el('audio','','',box);a.controls=true;a.style.width='100%';a.src=URL.createObjectURL(new Blob(parts,{type:rec.mimeType}))};
+  rec.start();b.textContent='⏹ خلصت';
+ }catch{toast('اسمح للموقع يستخدم الميكروفون')}
+}
+
+function run(ids,title,done){
+ const app=$('app');stop();app.textContent='';
+ el('h2',title);const bar=el('progress'),box=el('div','');bar.max=ids.length;
+ let i=0,score=0;
+ const show=()=>{
+  stop();box.textContent='';bar.value=i;
+  if(i>=ids.length){
+   const pct=Math.round(score/ids.length*100),c=card('',''); box.append(c);
+   el('h3',`${score} من ${ids.length} (${pct}%)`,'',c);
+   el('p',done(pct),'',c);
+   btn('رجوع للمستويات',()=>go('quiz'),'gold item',c);return;
+  }
+  const id=ids[i],[tr,l,n]=id.split('-'),[q,ex,ref,right,w1,w2,why]=TRACKS[tr].l[l][n];
+  const c=el('div','','card',box);c.style.textAlign='center';
+  el('small',`سؤال ${i+1} من ${ids.length}`,'',c);el('h3',q,'',c);
+  if(ex){
+   el('p',ex,'ayah',c).style.color='#b8860b';
+   btn('🔊 اسمع الآية (الحصري)',()=>sound(ref),'light',c);
+   const mine=document.createElement('div');
+   const r=btn('🎙️ ردّد وسجّل صوتك',()=>record(r,mine),'light',c);c.append(mine);
+  }
+  const why_=el('p','');
+  const opts=[right,w1,w2].sort(()=>Math.random()-.5).map(o=>{
+   const b=btn(o,()=>answer(o),'light',c);b.style.cssText='display:block;width:100%;margin:8px 0';return b});
+  const answer=o=>{
+   if(c.dataset.done)return;c.dataset.done='1';
+   const ok=o===right,d=data();
+   if(ok){score++;if(title.includes('مراجعة'))delete d.wrong[id]}else d.wrong[id]=(d.wrong[id]||0)+1;
+   set('quiz',d);
+   opts.forEach(b=>{const color=b.textContent===right?'#1e8e4e':b.textContent===o?'#c0392b':'';
+    if(color){b.style.background=color;b.style.color='#fff'}});
+   why_.textContent=(ok?'✅ صح. ':`❌ الإجابة: ${right}. `)+why;c.append(why_);
+   btn(i<ids.length-1?'السؤال التالي':'النتيجة',()=>{i++;show()},'gold item',c);
+  };
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR)btn('🗣️ جاوب بصوتك',()=>{
+   stop();ear=new SR();ear.lang='ar-EG';
+   ear.onresult=e=>{const said=norm(e.results[0][0].transcript);
+    const hit=[right,w1,w2].sort((a,b)=>b.length-a.length).find(o=>said.includes(norm(o)));
+    hit?answer(hit):toast('مفهمتش الإجابة، جرّب تاني أو اختار')};
+   ear.onerror=()=>toast('الرد بالصوت مش متاح، اختار بإيدك');
+   try{ear.start();toast('اتكلم...')}catch{toast('الرد بالصوت مش متاح')}
+  },'light',c);
+ };
+ show();scrollTo(0,0);
+}
+
+V.quiz=()=>{
+ el('h2',NAME);
+ const tabs=el('div','','row');
+ Object.entries(TRACKS).forEach(([k,x])=>btn(x.t,()=>{track=k;go('quiz')},k===track?'gold':'light',tabs));
+ const d=data(),levels=TRACKS[track].l,passed=levels.filter((_,i)=>(d.best[track+i]||0)>=80).length;
+ el('p',`خلصت ${passed} من ${levels.length} مستويات`);
+ const p=el('progress');p.max=levels.length;p.value=passed;
+ levels.forEach((qs,i)=>{
+  const open=!i||(d.best[track+(i-1)]||0)>=80,best=d.best[track+i];
+  btn(`${open?'⭐':'🔒'} المستوى ${i+1}: ${LV[i]}${best!=null?' (أعلى نتيجة '+best+'%)':''}`,()=>{
+   if(!open)return toast('هات 80% في المستوى اللي قبله الأول');
+   run(qs.map((_,n)=>`${track}-${i}-${n}`),'المستوى '+LV[i],pct=>{
+    const x=data();x.best[track+i]=Math.max(pct,x.best[track+i]||0);set('quiz',x);
+    return pct>=80?'ممتاز، نجحت 🎉':'محتاج 80% علشان تعدّي. راجع أخطاءك وحاول تاني.'});
+  },'light item');
+ });
+ const wrong=Object.keys(d.wrong);
+ if(wrong.length)btn(`🔁 مراجعة أخطائي (${wrong.length})`,()=>run(wrong,'مراجعة أخطائي',()=>'اللي جاوبته صح اتشال من المراجعة.'),'gold item');
+};
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+const oldLinks=links;links=()=>{const c=oldLinks();btn(NAME,()=>go('quiz'),'light item',c);return c};
+const v=get('keep',null);
+if(v&&['quiz','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
