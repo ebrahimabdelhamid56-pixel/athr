@@ -4650,37 +4650,32 @@ HTMLMediaElement.prototype.play=function(){
  return play.call(this);
 };
 })();
-</script>
-<script>
-/* أثر: لوجو المشغل لكل الأجهزة */
+</script><script>
+/* أثر: مشغل موحد بلوجو أثر */
 (()=>{
 if(!('mediaSession' in navigator))return;
-let art=null,cur=null;
-const img=new Image();
-img.onload=()=>{
- art=[96,128,192,256,384,512].map(n=>{
-  const c=document.createElement('canvas');c.width=c.height=n;
-  const g=c.getContext('2d');
-  g.drawImage(img,0,0,1,1,0,0,n,n);
-  const k=Math.min(n/img.width,n/img.height),w=img.width*k,h=img.height*k;
-  g.drawImage(img,(n-w)/2,(n-h)/2,w,h);
-  return{src:c.toDataURL('image/png'),sizes:n+'x'+n,type:'image/png'};
- });
- paint();
-};
-img.src='Gemini_Generated_Image.jpeg';
-function paint(){
- if(!art||!cur||cur.paused)return;
- const m=navigator.mediaSession.metadata;
- if(m?.artwork?.length===art.length)return;
- navigator.mediaSession.metadata=new MediaMetadata({title:m?.title||'أثر | صدقة جارية',artist:'تطبيق أثر',artwork:art});
+try{navigator.audioSession.type='playback'}catch{}
+const logo=new URL('Gemini_Generated_Image.jpeg',location.href).href;
+const art=['96x96','256x256','512x512'].map(sizes=>({src:logo,sizes,type:'image/jpeg'}));
+const names={quran:'القرآن الكريم',page:'القرآن الكريم',offq:'تلاوة القرآن',qari:'تلاوات مختارة',sira:'السيرة النبوية',prophet:'قصص الأنبياء',steps:'الأذكار',zikr:'الأذكار',home:'أثر',lessons:'دروس وعبر'};
+const titles=new WeakMap(),seen=new WeakSet();
+
+function show(a){
+ if(a.tagName!=='AUDIO'||a.muted)return;
+ if(!titles.has(a)||titles.get(a).src!==a.currentSrc){
+  const t=a.currentSrc.includes('radiojar')?'إذاعة القرآن الكريم':names[get('keep',null)?.v]||'أثر';
+  titles.set(a,{src:a.currentSrc,t});
+ }
+ navigator.mediaSession.metadata=new MediaMetadata({title:titles.get(a).t,artist:'تطبيق أثر',album:'صدقة جارية',artwork:art});
+ navigator.mediaSession.setActionHandler('play',()=>a.play());
+ navigator.mediaSession.setActionHandler('pause',()=>a.pause());
 }
 const play=HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play=function(){
- if(!this.muted)cur=this;
+ if(!seen.has(this)){seen.add(this);this.addEventListener('playing',()=>show(this))}
  return play.call(this);
 };
-setInterval(paint,1000);
+document.addEventListener('playing',e=>show(e.target),true);
 })();
 </script>
 </body>
