@@ -4087,16 +4087,14 @@ new MutationObserver(changes=>{
 const CMD=/(?:ممكن\s+)?(?:[إا]عمل\S*|حو[ّ]?ل\S*|صم[ّ]?م\S*|خلي\S*|عا[يو]زها)(?:\s+(?:لي|ليا|دي|ده|الآية|الاية|الآيه|الايه|الحديث|هذه|هذا))*\s+(?:ك|في\s+|على\s+)?صور[ةه]/;
 const HADITH=/^\s*(قال رسول الله|قال النبي|عن النبي|عن رسول الله|عن [أا]بي|اللهم|سبحان الله|الحمد لله|لا إله إلا الله|أستغفر الله)/;
 const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^ء-ي ]/g,'').replace(/\s+/g,' ').trim();
+const clean=s=>s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/g,'').replace(/ی(?=[ء-ي])/g,'ي').replace(/ی/g,'ى');
 let ayat,skip=false;
 
-async function quran(){
- if(ayat)return ayat;
- const d=await load(Q+'quran/quran-simple-clean');
- return ayat=d.surahs.flatMap(s=>s.ayahs.map(a=>({ref:s.number+':'+a.numberInSurah,k:norm(a.text)})));
-}
 async function byRef(ref){
  const a=await load(Q+`ayah/${ref}/quran-uthmani`);
- return{title:'آية اليوم',text:`﴿${a.text}﴾`,src:`${a.surah.name} — آية ${a.numberInSurah}`};
+ let t=a.text.trim();
+ if(a.numberInSurah===1&&![1,9].includes(a.surah.number))t=t.split(/\s+/).slice(4).join(' ')||t;
+ return{title:'آية اليوم',text:`﴿${t}﴾`,src:`${clean(a.surah.name)} - آية ${a.numberInSurah.toLocaleString('ar-EG')}`};
 }
 async function classify(raw){
  const t=raw.replace(/^\s*(قال (الله )?تعالى)\s*:?/,'').trim();
@@ -4104,10 +4102,10 @@ async function classify(raw){
  const r=t.match(/^\[*(\d+:\d+)\]*$/);if(r)return byRef(r[1]);
  if(HADITH.test(t))return{title:/^\s*(قال|عن)/.test(t)?'حديث اليوم':'ذِكر',text:t,src:''};
  const k=norm(t);if(k.length<8)return null;
- const all=await quran();
- let found=all.find(a=>a.k===k);
- if(!found&&k.split(' ').length>=3)found=all.filter(a=>a.k.includes(k)).sort((a,b)=>a.k.length-b.k.length)[0];
- return found?byRef(found.ref):null;
+ ayat??=(await load(Q+'quran/quran-simple-clean')).surahs.flatMap(s=>s.ayahs.map(a=>({ref:s.number+':'+a.numberInSurah,k:norm(a.text)})));
+ let f=ayat.find(a=>a.k===k);
+ if(!f&&k.split(' ').length>=3)f=ayat.filter(a=>a.k.includes(k)).sort((a,b)=>a.k.length-b.k.length)[0];
+ return f?byRef(f.ref):null;
 }
 async function previous(){
  const c=get('chats',[]).find(x=>x.id===get('chatId',null));
@@ -4116,54 +4114,46 @@ async function previous(){
   if(ref)return byRef(ref[1]);
   if(m.role==='user'){const x=await classify(m.content);if(x)return x}
  }
- return null;
 }
-
 async function draw(x){
- try{await document.fonts.load('60px "Amiri Quran"','بسم');await document.fonts.load('bold 50px Cairo','أثر')}catch{}
- const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');
+ try{await document.fonts.load('60px "Amiri Quran"','بسم');await document.fonts.load('700 50px Amiri','سورة');await document.fonts.load('700 50px Cairo','أثر')}catch{}
+ const c=document.createElement('canvas');c.width=3072;c.height=3840;
+ const g=c.getContext('2d');g.scale(3072/1080,3072/1080);
  const bg=g.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#0f2f24');bg.addColorStop(1,'#2f8062');
  g.fillStyle=bg;g.fillRect(0,0,1080,1350);
  g.strokeStyle='#C8A24A';g.lineWidth=6;g.strokeRect(40,40,1000,1270);g.lineWidth=2;g.strokeRect(58,58,964,1234);
  g.textAlign='center';g.direction='rtl';
- g.fillStyle='#f3d68a';g.font='bold 62px Cairo,sans-serif';g.fillText(x.title,540,170);
+ g.fillStyle='#f3d68a';g.font='700 62px Cairo,sans-serif';g.fillText(x.title,540,170);
  let size=66,lines;
  do{size-=2;g.font=`${size}px "Amiri Quran",Amiri,serif`;lines=[''];
   x.text.split(/\s+/).forEach(w=>{const t=(lines.at(-1)+' '+w).trim();g.measureText(t).width<880?lines[lines.length-1]=t:lines.push(w)});
  }while(lines.length*size*2>740&&size>26);
  if(lines.length*size*2>780)return null;
- const top=630-lines.length*size;
- g.fillStyle='#fff';lines.forEach((l,i)=>g.fillText(l,540,top+i*size*2+size*1.3));
- g.fillStyle='#f3d68a';g.font='34px Cairo,sans-serif';g.fillText(x.src,540,1070);
+ g.fillStyle='#fff';lines.forEach((l,i)=>g.fillText(l,540,630-lines.length*size+i*size*2+size*1.3));
+ g.fillStyle='#f3d68a';g.font='700 48px Amiri,serif';g.fillText(x.src,540,1065);
  const logo=new Image();logo.src='Gemini_Generated_Image.jpeg';
- try{await logo.decode();g.save();g.beginPath();g.arc(540,1155,55,0,Math.PI*2);g.clip();g.drawImage(logo,485,1100,110,110);g.restore()}catch{}
- g.fillStyle='#fff';g.font='bold 38px Cairo,sans-serif';g.fillText('تطبيق أثر',540,1265);
- return new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));
+ try{await logo.decode();g.save();g.beginPath();g.arc(540,1155,55,0,7);g.clip();g.drawImage(logo,485,1100,110,110);g.restore()}catch{}
+ g.fillStyle='#fff';g.font='700 38px Cairo,sans-serif';g.fillText('تطبيق أثر',540,1265);
+ return new Promise(ok=>c.toBlob(ok,'image/jpeg',.97));
 }
-
 function panel(send){
  document.getElementById('aimg')?.remove();
- const p=el('div','','card');p.id='aimg';p.style.textAlign='center';send.after(p);
- return p;
+ const p=el('div','','card');p.id='aimg';p.style.textAlign='center';send.after(p);return p;
 }
-const show=p=>setTimeout(()=>p.scrollIntoView({behavior:'smooth',block:'end'}),100);
-
 async function make(send,x){
  const p=panel(send);el('p','⏳ بنجهز الصورة...','',p);
  const blob=await draw(x);if(!p.isConnected)return;
  p.textContent='';
- if(!blob)return void el('p','النص طويل على صورة واحدة، ابعت جزء أقصر.','',p);
+ if(!blob)return void el('p','تعذر تجهيز الصورة، جرّب نص أقصر.','',p);
  const img=el('img','','',p);img.src=URL.createObjectURL(blob);img.style.cssText='width:100%;border-radius:14px';
- img.onload=()=>show(p);
+ img.onload=()=>p.scrollIntoView({behavior:'smooth',block:'end'});
  if(x.title==='حديث اليوم')el('p','اتأكد من صحة الحديث قبل ما تنشره.','',p);
- btn('📤 مشاركة / حفظ',async()=>{
-  const file=new File([blob],'athar.jpg',{type:'image/jpeg'});
-  if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
-  const a=document.createElement('a');a.href=img.src;a.download='athar.jpg';document.body.append(a);a.click();a.remove();
- },'gold item',p);
+ btn('⬇️ حفظ على الجهاز',()=>{const a=document.createElement('a');a.href=img.src;a.download='athar-'+Date.now()+'.jpg';document.body.append(a);a.click();a.remove()},'gold item',p);
+ btn('📤 مشاركة',()=>{const file=new File([blob],'athar.jpg',{type:'image/jpeg'});
+  if(!navigator.canShare?.({files:[file]}))return toast('المشاركة مش مدعومة هنا');
+  navigator.share({files:[file]}).catch(()=>{})},'item',p);
  btn('✖ إغلاق',()=>p.remove(),'light item',p);
 }
-
 document.addEventListener('click',async e=>{
  const send=e.target.closest('button'),q=send?.previousElementSibling;
  if(!q?.matches?.('textarea[placeholder^="اكتب سؤالك"]'))return;
@@ -4178,7 +4168,7 @@ document.addEventListener('click',async e=>{
   if(wants){
    const rest=t.replace(CMD,'').replace(/^[\s:،\-]+|[\s:،\-]+$/g,'').replace(/^(دي|ده)$/,'');
    const x=rest?await classify(rest):await previous();
-   if(!x)return toast('ابعت آية أو حديث أو ذكر بس. ولو آية، اتأكد من نصها');
+   if(!x)return toast('ابعت آية أو حديث أو ذكر بس');
    q.value='';return make(send,x);
   }
   const x=await classify(t);
@@ -4186,9 +4176,85 @@ document.addEventListener('click',async e=>{
   const p=panel(send);el('p','تحب أعملها لك صورة؟','',p);
   btn('🖼️ أيوه، اعملها صورة',()=>{q.value='';make(send,x)},'gold item',p);
   btn('💬 لا، ابعتها للـ AI',()=>{p.remove();normal()},'light item',p);
-  show(p);
  }catch{wants?toast('محتاج نت عشان أجهز الصورة'):normal()}
 },true);
+})();
+</script>
+<script>
+/* أثر: التصميم المتحرك لبند AI */
+(()=>{
+const A='html body.ai #app';
+document.head.insertAdjacentHTML('beforeend',`<style>
+#aibg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;display:none}
+body.ai #aibg{display:block}
+#aibg i{position:absolute;width:130vmax;height:130vmax;border-radius:50%;background:radial-gradient(closest-side,#6b7f3a66,transparent);top:-45vmax;right:-60vmax}
+#aibg i+i{background:radial-gradient(closest-side,#c8a24a40,transparent);top:auto;bottom:-60vmax;right:auto;left:-60vmax}
+${A}>h2,.aibtn{position:relative;overflow:hidden;isolation:isolate;background:none!important;border:0!important;color:#fff!important;border-radius:22px!important}
+${A}>h2{padding:92px 10px 18px}
+${A}>h2::before,${A}>h2::after{content:none}
+.aiax{position:absolute;pointer-events:none}
+.airing{z-index:-3;width:200vmax;height:200vmax;left:calc(50% - 100vmax);top:calc(50% - 100vmax);background:conic-gradient(#1f5a45 0 70%,#f3d68a 82%,#1f5a45 92%)}
+.aifill{z-index:-2;inset:2px;border-radius:20px;background:linear-gradient(135deg,#17382a,#45602f)}
+.aishine{top:-20%;bottom:-20%;left:0;width:35%;background:linear-gradient(90deg,transparent,#ffffff30,transparent);transform:translateX(-200%) skewX(-20deg)}
+.aiico{top:18px;left:calc(50% - 30px);width:60px;height:60px}
+.aiico i,.aiico b{position:absolute}
+.aiico i{inset:10px;background:#f3d68a;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.aiico b{inset:0;border-radius:50%;border:1px solid #f3d68a55}
+.aiico b::after{content:'';position:absolute;top:-3px;left:27px;width:6px;height:6px;border-radius:50%;background:#f3d68a}
+.aiglow{inset:-8px;border-radius:50%;background:radial-gradient(closest-side,#f3d68a88,transparent)}
+.aidots{display:flex;gap:10px;justify-content:center;padding:14px}
+.aidots i{width:14px;height:14px;border-radius:50%;background:#c8a24a}
+.aiveil{position:fixed;inset:0;z-index:40;pointer-events:none;background:#1f5a4599;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:30px}
+@media(prefers-reduced-motion:no-preference){
+body.ai #aibg i{animation:aidrift 18s ease-in-out infinite alternate}
+body.ai #aibg i+i{animation-duration:24s}
+.airing{animation:aispin 5s linear infinite}
+.aishine{animation:aisweep 4s ease-in-out infinite}
+.aiico i{animation:aibeat 2.4s ease-in-out infinite}
+.aiico .aiglow{animation:aifade 2.4s ease-in-out infinite}
+.aiico b{animation:aispin 4s linear infinite}
+.aidots i{animation:aibreath 1.1s ease-in-out infinite}
+.aidots i:nth-child(2){animation-delay:.15s}.aidots i:nth-child(3){animation-delay:.3s}
+${A}>h2,${A} textarea,${A}>button.gold{animation:none!important}
+${A} .card.card{animation:aiup .6s cubic-bezier(.22,1,.36,1) both!important}
+}
+@keyframes aidrift{to{transform:translate3d(-18vw,14vh,0) scale(1.2)}}
+@keyframes aispin{to{transform:rotate(360deg)}}
+@keyframes aisweep{0%,55%{transform:translateX(-200%) skewX(-20deg)}100%{transform:translateX(450%) skewX(-20deg)}}
+@keyframes aibeat{50%{transform:scale(1.18)}}
+@keyframes aifade{50%{opacity:.3;transform:scale(1.2)}}
+@keyframes aibreath{50%{transform:translateY(-10px) scale(1.25);opacity:.45}}
+@keyframes aiup{from{opacity:0;transform:translateY(24px)}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend','<div id="aibg"><i></i><i></i></div>');
+const add=(p,cls)=>{const s=document.createElement('span');s.className='aiax '+cls;p.append(s);return s};
+const frame=n=>{n.dataset.ai='1';add(n,'airing');add(n,'aifill');add(n,'aishine')};
+function paint(){
+ const app=$('app'),q=app.querySelector('textarea[placeholder^="اكتب سؤالك"]');
+ document.body.classList.toggle('ai',!!q);
+ app.querySelectorAll('button').forEach(b=>{if(!b.dataset.ai&&b.textContent.includes('اسأل في الدين AI')){b.classList.add('aibtn');frame(b)}});
+ if(!q)return;
+ const h=app.querySelector(':scope > h2');
+ if(h&&!h.dataset.ai){frame(h);const ic=add(h,'aiico');add(ic,'aiglow');ic.insertAdjacentHTML('beforeend','<b></b><i></i>')}
+ const send=q.nextElementSibling,wait=send?.textContent.startsWith('⏳'),d=app.querySelector('.aidots');
+ if(wait&&!d)send.insertAdjacentHTML('afterend','<div class="aidots"><i></i><i></i><i></i></div>');
+ if(!wait)d?.remove();
+}
+new MutationObserver(paint).observe(document.body,{childList:true,subtree:true,characterData:true});
+function veil(from,to,done){
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches)return done?.();
+ const v=el('div','','aiveil',document.body);
+ v.animate([from,to],{duration:450,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'}).onfinish=()=>{
+  done?.();v.animate([{opacity:getComputedStyle(v).opacity},{opacity:0}],{duration:250,fill:'forwards'}).onfinish=()=>v.remove()};
+}
+const small=r=>({opacity:0,transform:`translate(${r.left+r.width/2-innerWidth/2}px,${r.top+r.height/2-innerHeight/2}px) scale(${r.width/innerWidth},${r.height/innerHeight})`});
+const big={opacity:1,transform:'none'};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.classList.contains('aibtn')){e.stopPropagation();veil(small(b.getBoundingClientRect()),big,()=>go('ask'))}
+ else if(document.body.classList.contains('ai')&&b.textContent.includes('رجوع'))veil(big,{opacity:0,transform:'scale(.2)'});
+},true);
+paint();
 })();
 </script>
 </body>
