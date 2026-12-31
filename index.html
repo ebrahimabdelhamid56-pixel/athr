@@ -5408,5 +5408,12 @@ async function draw(question,answer){
 }
 })();
 </script>
+<script>
+/* أثر: تحويل الـ AI من Supabase لـ Vercel */
+(()=>{
+const f=window.fetch.bind(window);
+window.fetch=(u,o)=>String(u).endsWith('/functions/v1/ask')?f('/api/ask',o):f(u,o);
+})();
+</script>
 </body>
 </html>
