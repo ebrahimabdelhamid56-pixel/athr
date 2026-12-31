@@ -5497,5 +5497,82 @@ const oldGo=go;go=(...a)=>{window.speechSynthesis?.cancel();oldGo(...a)};
 paint();
 })();
 </script>
+<script>
+/* أثر: صورة السؤال والإجابة بخط المصحف */
+(()=>{
+const FONT='"Amiri Quran",Amiri,serif';
+/* كل الصور بخط المصحف */
+const P=CanvasRenderingContext2D.prototype,D=Object.getOwnPropertyDescriptor(P,'font');
+Object.defineProperty(P,'font',{configurable:true,get:D.get,set(v){
+ D.set.call(this,String(v).includes('Cairo')?String(v).replace(/bold|700/g,'').replace(/Cairo\s*,\s*sans-serif/,FONT):v)}});
+
+const norm=s=>plain(s).replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[^ء-ي ]/g,' ').trim();
+const FILL=/^(بقا|بقي|يلا|طيب|طب|خلاص|ممكن|لو|سمحت|دي|ده|دا|كده|لي|ليا|و|في|علي|من|انا|[ول]?(ال|ل|ك|ب)?(صوره|سوال|رد|اجابه|كلام|محادثه)|[وف]?(ابعت|اعمل|صمم|حول|خلي|عايز|عاوز|هات)\S*)$/;
+
+function pair(){
+ const m=get('chats',[]).find(c=>c.id===get('chatId',null))?.messages||[],all=[];
+ for(let i=1;i<m.length;i++)
+  if(m[i].role==='assistant'&&m[i-1].role==='user'&&!/صور/.test(m[i-1].content))all.push([m[i-1].content,m[i].content]);
+ const real=all.filter(([q])=>q.length<200&&/[؟?]|حلال|حرام|حكم|يجوز|^\s*(هل|ما|ايه|إيه|ازاي|إزاي|كيف|ليه|متى)\s/.test(q));
+ return real.pop()||all.pop();
+}
+
+async function draw(question,answer){
+ try{await document.fonts.load('44px "Amiri Quran"','بسم الله')}catch{}
+ const g0=document.createElement('canvas').getContext('2d'),rows=[];
+ const add=(text,size,color)=>{g0.font=size+'px '+FONT;let line='';const h=size*2;
+  text.split(/\s+/).filter(Boolean).forEach(w=>{const n=line?line+' '+w:w;
+   if(line&&g0.measureText(n).width>870){rows.push({s:line,size,color,h});line=w}else line=n});
+  if(line)rows.push({s:line,size,color,h})};
+ const gap=h=>rows.push({h});
+ add('السؤال',60,'#f3d68a');add(question,46,'#fff');gap(60);
+ add('الإجابة',60,'#f3d68a');
+ const clean=answer.replace(/\*\*/g,'').split('\n').filter(x=>!(/صور/.test(x)&&/اكتب|التطبيق/.test(x))).join('\n');
+ const parts=clean.split(/\[\[(\d+:\d+)\]\]/);
+ for(let i=0;i<parts.length;i++){
+  if(i%2){const a=await load(Q+`ayah/${parts[i]}/quran-uthmani`);
+   add(`﴿${a.text}﴾`,48,'#fff6cf');add(`[${a.surah.name}: ${a.numberInSurah}]`,34,'#f3d68a');
+  }else parts[i].split('\n').forEach(x=>/[ء-ي]/.test(x)?add(x,44,'#fff'):gap(20));
+ }
+ const total=rows.reduce((s,r)=>s+r.h,0),H=Math.max(1920,total+500);
+ const k=Math.min(2,Math.sqrt(15e6/(1080*H)));
+ const c=document.createElement('canvas');c.width=1080*k;c.height=H*k;
+ const g=c.getContext('2d');g.scale(k,k);
+ const bg=g.createLinearGradient(0,0,1080,H);bg.addColorStop(0,'#0f2f24');bg.addColorStop(1,'#2f8062');
+ g.fillStyle=bg;g.fillRect(0,0,1080,H);g.strokeStyle='#C8A24A';g.lineWidth=6;g.strokeRect(40,40,1000,H-80);
+ g.textAlign='center';g.direction='rtl';
+ let y=Math.max(140,(H-360-total)/2+80);
+ rows.forEach(r=>{if(r.s){g.font=r.size+'px '+FONT;g.fillStyle=r.color;g.fillText(r.s,540,y)}y+=r.h});
+ const logo=new Image();logo.src='Gemini_Generated_Image.jpeg';
+ try{await logo.decode();g.save();g.beginPath();g.arc(540,H-220,65,0,7);g.clip();g.drawImage(logo,475,H-285,130,130);g.restore()}catch{}
+ g.fillStyle='#fff';g.font='42px '+FONT;g.fillText('تطبيق أثر',540,H-90);
+ return new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));
+}
+
+async function make(send,x){
+ document.getElementById('aimg')?.remove();
+ const p=el('div','','card');p.id='aimg';p.style.textAlign='center';send.after(p);
+ el('p','⏳ بنجهز الصورة...','',p);
+ try{
+  const blob=await draw(...x);p.textContent='';
+  const img=el('img','','',p);img.src=URL.createObjectURL(blob);img.style.cssText='width:100%;border-radius:14px';
+  img.onload=()=>p.scrollIntoView({behavior:'smooth'});
+  btn('⬇️ حفظ على الجهاز',()=>{const a=document.createElement('a');a.href=img.src;a.download='athar.jpg';document.body.append(a);a.click();a.remove()},'gold item',p);
+  btn('📤 مشاركة',()=>navigator.share?.({files:[new File([blob],'athar.jpg',{type:'image/jpeg'})]}).catch(()=>{}),'light item',p);
+  btn('✖ إغلاق',()=>p.remove(),'light item',p);
+ }catch{p.textContent='تعذر تجهيز الصورة، اتأكد من النت.'}
+}
+
+window.addEventListener('click',e=>{
+ const send=e.target.closest?.('button'),q=send?.previousElementSibling;
+ if(!q?.matches?.('textarea[placeholder^="اكتب سؤال"]'))return;
+ const words=norm(q.value).split(/\s+/).filter(Boolean);
+ if(!words.some(w=>w.includes('صوره'))||!words.every(w=>FILL.test(w)))return;
+ const x=pair();if(!x)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ q.value='';make(send,x);
+},true);
+})();
+</script>
 </body>
 </html>
