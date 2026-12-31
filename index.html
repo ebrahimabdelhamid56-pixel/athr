@@ -4298,5 +4298,30 @@ new MutationObserver(addCopy).observe(document.body,{childList:true,subtree:true
 addCopy();
 })();
 </script>
+<script>
+/* أثر: الحفظ في الصور */
+(()=>{
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(!ios)return;
+const files=new WeakMap();
+new MutationObserver(()=>{
+ const img=document.querySelector('#aimg img');
+ if(!img||files.has(img))return;
+ files.set(img,null);
+ fetch(img.src).then(r=>r.blob()).then(b=>files.set(img,new File([b],'athar.jpg',{type:'image/jpeg'})));
+}).observe(document.body,{childList:true,subtree:true});
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('#aimg button');
+ if(!b||!b.textContent.includes('حفظ'))return;
+ e.stopPropagation();
+ const file=files.get(document.querySelector('#aimg img'));
+ if(!file)return toast('ثانية ودوس تاني');
+ if(!navigator.canShare?.({files:[file]}))return toast('دوس مطوّل على الصورة واختار «حفظ في الصور»');
+ toast('اختار «حفظ الصورة»');
+ navigator.share({files:[file]}).catch(()=>{});
+},true);
+})();
+</script>
 </body>
 </html>
