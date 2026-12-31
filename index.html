@@ -5879,5 +5879,53 @@ const oldGo=go;go=(...a)=>{cancel();oldGo(...a)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
 })();
 </script>
+<script>
+/* أثر: رفع صورة دينية وشرحها */
+(()=>{
+let img='';
+const paint=()=>{const b=document.querySelector('.cam2');if(!b)return;
+ b.textContent=img?'✅ الصورة جاهزة، دوس إرسال (أو دوس هنا لإلغائها)':'📷 ارفع صورة دينية';
+ if(img){const p=new Image();p.src='data:image/jpeg;base64,'+img;p.style.cssText='display:block;max-height:140px;margin:8px auto 0;border-radius:12px';b.append(p)}};
+
+async function load_(file){
+ try{
+  const p=new Image();p.src=URL.createObjectURL(file);await p.decode();
+  const k=Math.min(1,1280/Math.max(p.width,p.height)),c=document.createElement('canvas');
+  c.width=p.width*k;c.height=p.height*k;c.getContext('2d').drawImage(p,0,0,c.width,c.height);
+  img=c.toDataURL('image/jpeg',.8).split(',')[1];paint();
+ }catch{toast('مقدرتش أفتح الصورة')}
+}
+const input=document.createElement('input');input.type='file';input.accept='image/*';input.hidden=true;
+input.onchange=()=>{if(input.files[0])load_(input.files[0]);input.value=''};
+document.body.append(input);
+
+new MutationObserver(()=>{
+ if(typeof $!=='function'||!$('app'))return;
+ const q=$('app').querySelector('textarea[placeholder^="اكتب سؤال"]'),send=q?.nextElementSibling;
+ if(!send||$('app').querySelector('.cam2'))return;
+ const b=document.createElement('button');b.className='cam2';
+ b.style.cssText='display:block;width:100%;margin:6px 0 20px;background:none;color:#f2d27a;border:1px dashed #c8a24a;border-radius:22px';
+ b.onclick=()=>{if(img){img='';paint()}else input.click()};
+ (send.nextElementSibling?.classList.contains('mic2')?send.nextElementSibling:send).after(b);
+ paint();
+}).observe(document.body,{childList:true,subtree:true});
+
+window.addEventListener('click',e=>{
+ const b=e.target.closest?.('button'),q=b?.previousElementSibling;
+ if(!img||!q?.matches?.('textarea[placeholder^="اكتب سؤال"]')||b.textContent.startsWith('⏳'))return;
+ e.stopImmediatePropagation();e.preventDefault();
+ q.value='📷 '+(q.value.trim()||'اشرحلي اللي في دي');
+ b.onclick();
+},true);
+
+const f=window.fetch.bind(window);
+window.fetch=async(u,o)=>{
+ if(!img||!String(u).endsWith('/ask')||typeof o?.body!=='string')return f(u,o);
+ const sent=img,r=await f(u,{...o,body:JSON.stringify({...JSON.parse(o.body),image:sent})});
+ if(r.ok&&img===sent){img='';paint()}
+ return r;
+};
+})();
+</script>
 </body>
 </html>
