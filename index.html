@@ -5115,5 +5115,162 @@ window.addEventListener('click',e=>{
 const oldGo=go;go=(...a)=>{ear?.abort();oldGo(...a)};
 })();
 </script>
+<script>
+/* أثر: حفظ QR */
+(()=>{
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const files=new WeakMap();
+const card_=b=>b?.closest('.card');
+const isQR=c=>c&&[...c.querySelectorAll('button')].some(b=>b.textContent.includes('تحميل PNG'));
+
+new MutationObserver(()=>{
+ $('app')?.querySelectorAll('.card > img').forEach(img=>{
+  if(files.has(img)||!isQR(img.parentElement))return;
+  files.set(img,null);
+  fetch(img.src).then(r=>r.blob()).then(b=>files.set(img,new File([b],'athar-qr.png',{type:'image/png'})));
+ });
+}).observe(document.body,{childList:true,subtree:true});
+
+window.addEventListener('click',e=>{
+ const b=e.target.closest('button'),c=card_(b);
+ if(!isQR(c))return;
+ const save=b.textContent.includes('تحميل PNG'),share=b.textContent.includes('مشاركة');
+ if(!save&&!share)return;
+ if(save&&!ios){toast('✅ بينزل على الموبايل، هتلاقيه في التنزيلات');return}
+ e.stopPropagation();
+ const file=files.get(c.querySelector('img'));
+ if(!file)return toast('ثانية ودوس تاني');
+ if(!navigator.canShare?.({files:[file]}))return toast('دوس مطوّل على الصورة واحفظها');
+ if(save)toast('اختار «حفظ الصورة»');
+ navigator.share({files:[file]}).catch(()=>{});
+},true);
+})();
+</script>
+<script>
+/* أثر: ديون وأمانات */
+(()=>{
+const NAME='📒 ديون وأمانات';
+const TYPES={lee:'💰 دين ليا',alia:'💸 دين عليا',amana:'🤝 أمانة عندي',gave:'📦 أمانة ليا عند حد'};
+let inside=false;
+const num=s=>+s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[^\d.]/g,'');
+const today=()=>new Date().toLocaleDateString('en-CA');
+const save=l=>{set('debts',l);go('debts')};
+
+async function intro(){
+ const c=card('','');c.style.cssText='text-align:center;border:2px solid var(--gold);padding:28px 16px';
+ const p=el('p','...','ayah',c);
+ el('small','سورة البقرة، من الآية ٢٨٢','',c);
+ btn('دخول',()=>{inside=true;go('debts')},'gold item',c);
+ try{
+  const w=(await load(Q+'ayah/2:282/quran-uthmani')).text.split(' ');
+  const end=w.findIndex(x=>plain(x).includes('كتبوه'));
+  p.textContent='﴿'+w.slice(0,end+1).join(' ')+'﴾';
+ }catch{p.textContent='الآية محتاجة إنترنت أول مرة.'}
+}
+
+V.debts=()=>{
+ el('h2',NAME);
+ if(!inside)return void intro();
+ const list=get('debts',[]);
+ const total=t=>list.filter(x=>x.type===t&&!x.done).reduce((s,x)=>s+x.amount,0).toLocaleString('ar-EG');
+ const sum=card('الملخص');
+ el('p',`ليا: ${total('lee')} جنيه`,'',sum);el('p',`عليا: ${total('alia')} جنيه`,'',sum);
+
+ const f=card('➕ تسجيل جديد');
+ const type=el('select','','',f);Object.entries(TYPES).forEach(([k,n])=>type.add(new Option(n,k)));
+ const name=el('input','','',f);name.placeholder='اسم الشخص';
+ const amount=el('input','','',f);amount.inputMode='decimal';amount.placeholder='المبلغ بالجنيه';
+ const note=el('input','','',f);note.placeholder='ملاحظة أو وصف الأمانة';
+ el('small','ميعاد السداد أو الرد:','',f);
+ const due=el('input','','',f);due.type='date';
+ btn('✍️ اكتبه',()=>{
+  const debt=type.value==='lee'||type.value==='alia',a=num(amount.value);
+  if(!name.value.trim())return toast('اكتب اسم الشخص');
+  if(debt&&!(a>0))return toast('اكتب المبلغ');
+  if(!debt&&!note.value.trim())return toast('اكتب إيه هي الأمانة');
+  save([{id:Date.now(),type:type.value,name:name.value.trim(),amount:a||0,note:note.value.trim(),due:due.value,done:false},...list]);
+  toast('تم التسجيل ✓');
+ },'gold item',f);
+
+ [...list].sort((a,b)=>a.done-b.done||(a.due||'9').localeCompare(b.due||'9')).forEach(x=>{
+  const c=card(`${TYPES[x.type]}: ${x.name}`);
+  if(x.amount)el('p',x.amount.toLocaleString('ar-EG')+' جنيه','',c);
+  if(x.note)el('p',x.note,'',c);
+  el('small',`اتسجل: ${new Date(x.id).toLocaleDateString('ar-EG')}${x.due?' | الميعاد: '+x.due:''}`,'',c);
+  if(x.done)el('p','✅ خلصان','',c);
+  else if(x.due&&x.due<=today())el('p','⏰ الميعاد جه','',c).style.color='#c0392b';
+  btn(x.done?'↩️ رجّعه':'✅ خلص',()=>save(list.map(y=>y.id===x.id?{...y,done:!y.done}:y)),'light',c);
+  btn('📤 ابعت تذكير',async()=>{
+   const text=`تذكير: ${TYPES[x.type].slice(3)} - ${x.name}${x.amount?' - '+x.amount+' جنيه':''}${x.note?' - '+x.note:''}${x.due?' - الميعاد '+x.due:''}`;
+   try{await navigator.share({text})}catch(e){if(e.name!=='AbortError'){navigator.clipboard?.writeText(text);toast('تم النسخ')}}
+  },'light',c);
+  btn('🗑️ حذف',()=>{if(confirm('تحذف التسجيل؟'))save(list.filter(y=>y.id!==x.id))},'light',c);
+ });
+};
+
+const oldGo=go;go=(v,...r)=>{if(v!=='debts')inside=false;oldGo(v,...r)};
+const oldLinks=links;links=()=>{const c=oldLinks();btn(NAME,()=>go('debts'),'light item',c);return c};
+const v=get('keep',null);
+if(v&&['debts','more','home'].includes(v.v))go(v.v,v.a);
+})();
+</script>
+<script>
+/* أثر: نسخة احتياطية */
+(()=>{
+const KEYS='chats chatId spots debts quiz favz mine salawat sgoal mark lastPage day plan khatmas target dk dklist remind every reciter offReciter muezzin appZoom fs zz dark wirdTime wirdlist wirdAlarm hoff riyad fast juz qadr qatami'.split(' ');
+const allowed=k=>{const n=k.replace(/^athar_/,'');
+ return k.startsWith('athar_')&&(KEYS.includes(n)||/^(wird_|do_|fri_|sawm_)/.test(n)||(/^c_/.test(n)&&!/[?]|^c_reactions/.test(n)))};
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+function save(){
+ const data={};
+ Object.keys(localStorage).filter(allowed).forEach(k=>data[k]=localStorage.getItem(k));
+ const file=new File([JSON.stringify({app:'athar',at:Date.now(),data})],`athar-backup-${new Date().toLocaleDateString('en-CA')}.txt`,{type:'text/plain'});
+ if(ios&&navigator.canShare?.({files:[file]})){
+  toast('اختار «حفظ إلى الملفات»');
+  return navigator.share({files:[file]}).catch(()=>{});
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;
+ document.body.append(a);a.click();a.remove();toast('✅ النسخة نزلت في التنزيلات');
+}
+
+async function restore(file){
+ try{
+  const b=JSON.parse(await file.text());
+  if(b.app!=='athar'||!b.data)throw 0;
+  const list=Object.entries(b.data).filter(([k,v])=>allowed(k)&&typeof v==='string');
+  list.forEach(([,v])=>JSON.parse(v));
+  if(!confirm(`ترجّع نسخة يوم ${new Date(b.at).toLocaleDateString('ar-EG')}؟ هتحل محل البيانات الحالية.`))return;
+  list.forEach(([k,v])=>localStorage.setItem(k,v));
+  toast('✅ رجعت بياناتك');setTimeout(()=>location.reload(),1200);
+ }catch{toast('الملف ده مش نسخة سليمة من أثر')}
+}
+
+V.backup=()=>{
+ el('h2','💾 نسخة احتياطية');
+ const c=card('احفظ بياناتك');
+ el('p','الدردشات والديون والأماكن ونتايج الاختبار وعدّاد المسبحة.','',c);
+ btn('⬇️ احفظ نسخة',save,'gold item',c);
+ const r=card('رجّع بياناتك');
+ el('p','اختار ملف النسخة اللي حفظته قبل كده.','',r);
+ const f=el('input','','',r);f.type='file';f.accept='.txt,.json,text/plain';f.hidden=true;
+ f.onchange=()=>{if(f.files[0])restore(f.files[0]);f.value=''};
+ btn('📂 اختار الملف',()=>f.click(),'light item',r);
+ el('p','الملف فيه بياناتك الخاصة، متبعتهوش لحد.','',c);
+};
+
+const oldMore=V.more;
+V.more=a=>{oldMore(a);
+ setTimeout(()=>{
+  if($('bk'))return;
+  const lock=$('app').querySelector('.lockwrap');if(!lock)return;
+  const b=btn('💾 نسخة احتياطية',()=>go('backup'),'light item');b.id='bk';
+  lock.before(b);
+ },100);
+};
+const v=get('keep',null);
+if(v&&['backup','more'].includes(v.v))go(v.v,v.a);
+})();
+</script>
 </body>
 </html>
