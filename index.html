@@ -5684,7 +5684,7 @@ async function finish(){
  if(!r.spoke){r.b.textContent='🎙️';return toast('مسمعتش حاجة، جرّب تاني')}
  r.b.textContent='⏳';
  try{
-  const res=await fetch('/api/stt',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:wav(r.parts,r.ctx.sampleRate)});
+  const res=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:wav(r.parts,r.ctx.sampleRate)});
   if(!res.ok)throw res.status;
   const {text}=await res.json();
   if(!r.q.isConnected)return;
