@@ -4323,5 +4323,47 @@ document.addEventListener('click',e=>{
 },true);
 })();
 </script>
+<script>
+/* أثر: لون فاتح لكل البنود + إصلاح تعليق "بيفكر" */
+(()=>{
+const I='html body #app button:is(.item,.sura):not(#z)';
+document.head.insertAdjacentHTML('beforeend',`<style>
+${I}{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(135deg,#dcefe2,#f6eed3)!important;color:#17382a!important;border:2px solid #a9cdb6!important;border-radius:22px!important}
+${I} :is(div,span:not(.aiax),small,b){color:#17382a}
+html body #app button.sura:not(#z){margin:0 0 8px}
+html body #app .aibtn .aifill:not(#z){background:linear-gradient(135deg,#dcefe2,#f6eed3)}
+html body #app .aibtn .airing:not(#z){background:conic-gradient(#a9cdb6 0 70%,#c8a24a 82%,#a9cdb6 92%)}
+${I}:not(.aibtn)::before,${I}:not(.aibtn)::after{content:'';position:absolute;pointer-events:none}
+${I}:not(.aibtn)::before{bottom:0;left:0;width:30%;height:3px;background:linear-gradient(90deg,transparent,#c8a24a,transparent);transform:translateX(-100%)}
+${I}:not(.aibtn)::after{top:-20%;bottom:-20%;left:0;width:35%;background:linear-gradient(90deg,transparent,#ffffffaa,transparent);transform:translateX(-200%) skewX(-20deg)}
+@media(prefers-reduced-motion:no-preference){
+${I}:not(.aibtn){animation:allin .55s cubic-bezier(.22,1,.36,1) backwards}
+html body #app button.item:not(.aibtn):not(#z)::before{animation:allline 3s linear infinite}
+html body #app button.item:not(.aibtn):not(#z)::after{animation:allshine 4s ease-in-out infinite}
+}
+@keyframes allin{from{opacity:0;transform:translateY(24px)}}
+@keyframes allline{to{transform:translateX(450%)}}
+@keyframes allshine{0%,55%{transform:translateX(-200%) skewX(-20deg)}100%{transform:translateX(450%) skewX(-20deg)}}
+</style>`);
+
+let control=null;
+const f0=window.fetch.bind(window);
+window.fetch=(u,o)=>{
+ if(!String(u).endsWith('/functions/v1/ask'))return f0(u,o);
+ const c=control=new AbortController();
+ setTimeout(()=>c.abort(),30000);
+ return f0(u,{...o,signal:c.signal});
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ const q=document.querySelector('#app textarea[placeholder^="اكتب سؤالك"]');
+ if(!b||!q||!q.nextElementSibling?.textContent.startsWith('⏳'))return;
+ const fresh=b.textContent.includes('دردشة جديدة');
+ const old=b.classList.contains('item')&&b.nextElementSibling?.textContent.includes('حذف');
+ if(!fresh&&!old)return;
+ setTimeout(()=>{control?.abort();setTimeout(()=>{q.value='';$('toast').hidden=true},100)},0);
+},true);
+})();
+</script>
 </body>
 </html>
