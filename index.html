@@ -5731,5 +5731,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
 add();
 })();
 </script>
+<script>
+/* أثر: إظهار سبب خطأ المايك */
+(()=>{
+const m=navigator.mediaDevices;
+if(!m?.getUserMedia)return void document.addEventListener('click',e=>{
+ if(e.target.closest('.mic2'))setTimeout(()=>alert('المايك غير مدعوم هنا'),300)});
+const get_=m.getUserMedia.bind(m);
+m.getUserMedia=c=>get_(c).catch(e=>{
+ if(c.audio)setTimeout(()=>alert('سبب الخطأ: '+e.name+'\n'+e.message),300);
+ throw e;
+});
+})();
+</script>
 </body>
 </html>
