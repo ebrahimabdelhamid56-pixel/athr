@@ -6588,7 +6588,7 @@ window.addEventListener('click',e=>{
 <script>
 /* أثر: شكل المخطوطة في كل التطبيق + الشيخ الطبلاوي */
 (()=>{
-const B='html body:not(.ai):not(.dhikr)';
+const B='html body.dark:not(.ai):not(.dhikr)';
 document.head.insertAdjacentHTML('beforeend',`<style>
 ${B}{background:radial-gradient(120% 60% at 50% 0,#15503d,#071c16 70%) fixed #071c16;color:#eef5ef}
 ${B} #app>h2,${B} #app>h3,${B} #app>div>h2{color:#f2d27a;font-family:Amiri,serif}
@@ -6636,6 +6636,113 @@ V.qari=async name=>{
 };
 const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
 const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
+})();
+</script>
+<script>
+/* أثر: الطبلاوي + مشغل التلاوة الجديد + الوضع الفاتح */
+(()=>{
+const ID='Mohammad_al_Tablaway_128kbps',pad=n=>String(n).padStart(3,'0');
+document.head.insertAdjacentHTML('beforeend',`<style>
+html body:not(.dark):not(.ai) #app .card:not(.hero):not(.sbh):not(.dcard):not(.mushaf){border:0;box-shadow:inset 0 0 0 1px #c8a24a88,0 8px 22px #1f5a4522}
+body>audio[controls],body>.card.np-src{display:none!important}
+#np{position:fixed;left:8px;right:8px;bottom:100px;z-index:14;padding:14px;text-align:center;color:#fff;border:2px solid #c8a24a;border-radius:28px;background:linear-gradient(160deg,#0f2f24,#245c43);box-shadow:0 18px 40px #000a;animation:npin .5s cubic-bezier(.22,1,.36,1)}
+#np .t{font:700 22px Amiri,serif;color:#f3d68a}
+#np .x{max-height:26vh;overflow:auto;font:24px/2.3 "Amiri Quran",serif;margin:6px 0;position:relative}
+#np .x span{border-radius:8px;opacity:.6;transition:.3s}
+#np .x span.on{opacity:1;background:#c8a24a55}
+#np input{width:100%;accent-color:#c8a24a;direction:ltr;margin:4px 0;padding:0;background:none;border:0}
+#np .r{direction:ltr;display:flex;justify-content:center;align-items:center;gap:8px}
+#np button{margin:0;background:#ffffff1a;color:#fff;border:0;border-radius:30px;padding:10px 13px}
+#np button.p{width:62px;height:62px;border-radius:50%;font-size:24px;background:linear-gradient(135deg,#f6e0a0,#b98f2f);color:#14281f}
+#np small{opacity:.8;direction:ltr;display:block}
+@keyframes npin{from{opacity:0;transform:translateY(80px)}}
+</style>`);
+
+/* الطبلاوي في كل القوايم */
+function tabl(){
+ document.querySelectorAll('select').forEach(s=>{
+  const v=[...s.options].map(o=>o.value);
+  if(!v.includes('Alafasy_128kbps')||v.includes(ID))return;
+  s.add(new Option('🎙️ محمد محمود الطبلاوي',ID));
+  if(get(s.closest('main')?.querySelector('h2')?.textContent.includes('بدون إنترنت')?'offReciter':'reciter')===ID)s.value=ID;
+ });
+}
+
+let cur=null,box=null,spans=[],ends=[],last='',ticket=0;
+const time=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+function close(){ticket++;box?.remove();box=cur=null;spans=[];ends=[];last=''}
+const seek=d=>{if(cur)cur.currentTime=Math.max(0,Math.min(cur.duration||0,cur.currentTime+d))};
+
+async function text(card){
+ const my=++ticket;spans=[];ends=[];
+ const title=box.querySelector('.t'),area=box.querySelector('.x');area.textContent='';
+ const src=decodeURIComponent(cur.currentSrc||cur.src),name=card?.querySelector(':scope > b')?.textContent;
+ try{
+  const list=await load(Q+'surah','surahs');
+  const s=name?list.find(x=>x.name===name):list[+src.match(/(\d{3})\.mp3$/)?.[1]-1];
+  if(my!==ticket)return;
+  title.textContent=s?s.name:name||src.split('/').pop().replace(/\.mp3.*$/,'');
+  if(!s)return;
+  const d=await load(Q+`surah/${s.number}/quran-uthmani`,'s'+s.number);
+  if(my!==ticket)return;
+  spans=d.ayahs.map(a=>el('span',a.text+' ﴿'+a.numberInSurah.toLocaleString('ar-EG')+'﴾ ','',area));
+  if(!card)return;
+  /* في التلاوة المتنزلة نعرف مكان كل آية من حجم ملفها */
+  const c=await caches.open('athar-quran'),r=get('offReciter','Minshawy_Murattal_128kbps'),sizes=[];
+  for(const a of d.ayahs){
+   const f=await c.match(`https://everyayah.com/data/${r}/${pad(s.number)}${pad(a.numberInSurah)}.mp3`);
+   if(!f||my!==ticket)return;
+   sizes.push((await f.blob()).size);
+  }
+  let sum=0;const all=sizes.reduce((x,y)=>x+y,0);
+  ends=sizes.map(x=>(sum+=x)/all);
+ }catch{if(my===ticket&&!title.textContent)title.textContent=name||'تلاوة'}
+}
+
+function tick(){
+ if(!box)return;
+ if(!cur.isConnected||!cur.getAttribute('src'))return close();
+ const card=cur.parentElement.matches('.card')?cur.parentElement:null;
+ if(cur.src!==last&&!cur.src.startsWith('data:')&&cur.duration>1){last=cur.src;text(card)}
+ const d=cur.duration,t=cur.currentTime,range=box.querySelector('input');
+ if(d)range.value=t/d*1000;
+ box.querySelector('small').textContent=time(t)+' / '+time(d);
+ box.querySelector('.p').textContent=cur.paused?'▶':'⏸';
+ if(!ends.length||!d)return;
+ const i=ends.findIndex(x=>t/d<x),s=spans[i];
+ if(s&&!s.classList.contains('on')){
+  spans.forEach(x=>x.classList.remove('on'));s.classList.add('on');
+  const a=s.parentElement;a.scrollTo({top:s.offsetTop-a.clientHeight/3,behavior:'smooth'});
+ }
+}
+function open(a){
+ close();cur=a;
+ if(a.parentElement.matches('.card'))a.parentElement.classList.add('np-src');
+ box=el('div','','',document.body);box.id='np';
+ el('div','⏳','t',box);el('div','','x',box);
+ const range=el('input','','',box);range.type='range';range.min=0;range.max=1000;
+ range.oninput=()=>{if(cur?.duration)cur.currentTime=range.value/1000*cur.duration};
+ el('small','','',box);
+ const r=el('div','','r',box);
+ btn('⏪10',()=>seek(-10),'',r);btn('⏪5',()=>seek(-5),'',r);
+ btn('⏸',()=>cur.paused?cur.play():cur.pause(),'p',r);
+ btn('5⏩',()=>seek(5),'',r);btn('10⏩',()=>seek(10),'',r);
+ btn('✖ إغلاق',()=>{
+  const card=cur.parentElement;
+  if(card.matches('.card'))card.querySelector('button')?.click();
+  else{cur.pause();cur.onended=null;cur.remove()}
+  close();
+ },'',box);
+}
+function watch(){
+ tabl();
+ const a=document.querySelector('body>audio[controls],body>.card>audio');
+ if(a&&a!==cur)open(a);
+ else if(!a&&cur)close();
+}
+new MutationObserver(watch).observe(document.body,{childList:true,subtree:true});
+setInterval(tick,300);
+watch();
 })();
 </script>
 </body>
