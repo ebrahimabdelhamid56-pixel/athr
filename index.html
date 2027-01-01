@@ -6332,5 +6332,44 @@ window.fetch=async(u,o)=>{
 };
 })();
 </script>
+<script>
+/* أثر: بث مكة والمدينة */
+(()=>{
+const LIST={
+ 'القرآن الكريم من مكة':'https://win.holol.com/live/quran/playlist.m3u8',
+ 'السنة النبوية من المدينة':'https://win.holol.com/live/sunnah/playlist.m3u8'};
+const player=new Audio();let now='';
+const paint=()=>$('app').querySelectorAll('button[data-live]').forEach(b=>
+ b.textContent=(now===b.dataset.live?'⏹ إيقاف: ':'▶ ')+b.dataset.live);
+function stop(){if(!now)return;now='';player.pause();player.removeAttribute('src');player.load();paint()}
+function start(name){
+ if(!navigator.onLine)return toast('البث محتاج نت');
+ /* نوقف إذاعة القاهرة وأي تلاوة */
+ [...$('app').querySelectorAll('button')].find(b=>b.textContent.includes('إيقاف الإذاعة'))?.click();
+ audio.pause();
+ now=name;player.src=LIST[name];paint();
+ player.play().catch(()=>{stop();toast('البث مش متاح دلوقتي، جرّب تاني')});
+}
+player.onerror=()=>{if(now){stop();toast('البث مش متاح دلوقتي')}};
+audio.addEventListener('play',stop);
+window.addEventListener('click',e=>{
+ const b=e.target.closest?.('button');
+ if(b&&!b.dataset.live&&/تشغيل|استمع/.test(b.textContent))stop();
+},true);
+
+const old=V.home;
+V.home=a=>{old(a);
+ const c=card('🕋 بث من الحرمين');
+ el('p','صوت قناتي القرآن والسنة السعوديتين.','',c);
+ Object.keys(LIST).forEach(n=>{
+  const b=btn('',()=>now===n?stop():start(n),'gold item',c);b.dataset.live=n;
+ });
+ const cairo=[...$('app').querySelectorAll('.card')].find(x=>x.querySelector('h3')?.textContent.includes('من القاهرة'));
+ (cairo||$('app').querySelector('.hero'))?.after(c);
+ paint();
+};
+const k=get('keep',null);if(!k||k.v==='home')go('home');
+})();
+</script>
 </body>
 </html>
