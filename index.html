@@ -3587,8 +3587,7 @@ document.addEventListener('play',e=>{if(on)stop()},true);
 
 const oldHome=V.home;
 V.home=()=>{oldHome();
- const c=card('📻 إذاعة القرآن الكريم من القاهرة');
- el('p','بث مباشر، محتاج إنترنت.','',c);
+ const c=card('📻 بث مباشر: إذاعة مصر للقرآن الكريم من القاهرة');
  button=btn('',()=>on?stop():(i=0,start()),'gold item',c);paint();
  $('app').querySelector('.hero')?.after(c);
 };
