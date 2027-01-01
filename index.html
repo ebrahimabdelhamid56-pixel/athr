@@ -6224,5 +6224,113 @@ const k=get('keep',null);
 if(k&&['books','sira','more','xbook','xsec','taf'].includes(k.v))go(k.v,k.a);
 })();
 </script>
+<script>
+/* أثر: أقسام المشايخ واقتراح الأسماء */
+(()=>{
+document.head.insertAdjacentHTML('beforeend',`<style>
+.shgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}
+.shgrid button{margin:0;min-height:110px;font-size:17px;line-height:1.8;border:2px solid #c8a24a;border-radius:24px;background:linear-gradient(135deg,#143d2f,#347b5c);color:#fff}
+.shsug button{font-size:13px;padding:7px 14px;border-radius:30px}
+</style>`);
+const key=n=>plain(n||'').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/^\s*(ال)?شيخ\s+/,'').replace(/\s+/g,' ').trim();
+let sel=null;
+const names=()=>{const m=new Map();get('sheikhs',[]).forEach(n=>m.set(key(n),n));return [...m.values()]};
+const remember=list=>{const m=new Map([...names(),...list].map(n=>[key(n),n.trim()]));m.delete('');set('sheikhs',[...m.values()])};
+
+/* اقتراح الأسماء تحت خانة العنوان */
+function suggest(app){
+ app.querySelectorAll('input[placeholder^="العنوان"]').forEach(i=>{
+  if(i.dataset.sh)return;i.dataset.sh='1';
+  const box=el('div','','shsug');i.after(box);
+  const show=()=>{box.textContent='';const w=key(i.value);
+   names().filter(n=>key(n).includes(w)&&n!==i.value).slice(0,8).forEach(n=>
+    btn(n,()=>{i.value=n;box.textContent=''},'light',box));
+  };
+  i.addEventListener('input',show);i.addEventListener('focus',show);
+ });
+}
+
+function arrange(app){
+ const cards=[...app.querySelectorAll('.card')].filter(c=>c.querySelector(':scope > h3')&&c.querySelector(':scope > video, :scope > img, :scope > iframe'));
+ suggest(app);
+ if(!cards.length)return;
+ const groups=new Map();
+ cards.forEach(c=>{const n=c.querySelector(':scope > h3').textContent,k=key(n);
+  if(!groups.has(k))groups.set(k,{n,list:[]});groups.get(k).list.push(c)});
+ remember([...groups.values()].map(g=>g.n));
+ app.querySelectorAll('.shgrid,.shback').forEach(x=>x.remove());
+ if(sel&&!groups.has(sel))sel=null;
+ cards.forEach(c=>c.hidden=key(c.querySelector(':scope > h3').textContent)!==sel);
+ const first=cards[0];
+ if(sel){
+  const b=btn('→ كل المشايخ',()=>{sel=null;arrange(app);scrollTo(0,0)},'gold shback',app);
+  first.before(b);
+ }else{
+  const grid=el('div','','shgrid',app);first.before(grid);
+  groups.forEach((g,k)=>btn(`🎙️ ${g.n} (${g.list.length.toLocaleString('ar-EG')})`,()=>{sel=k;arrange(app);scrollTo(0,0)},'',grid));
+ }
+}
+
+const old=V.lessons;
+V.lessons=async()=>{const app=$('app');await old();arrange(app)};
+
+window.addEventListener('click',e=>{
+ const b=e.target.closest?.('button');if(!b)return;
+ if(b.closest('nav')){
+  if(b.textContent.includes('دروس')&&sel){sel=null;setTimeout(()=>arrange($('app')),50)}
+  return;
+ }
+ /* بعد الحفظ يفتح قسم الشيخ على طول */
+ if(b.textContent==='حفظ'){
+  const t=b.closest('.card')?.querySelector('input[placeholder^="العنوان"]');
+  if(t?.value.trim()){remember([t.value]);sel=key(t.value)}
+ }
+},true);
+
+const k=get('keep',null);if(k?.v==='lessons')go('lessons');
+})();
+</script>
+<script>
+/* أثر: توفير النت */
+(()=>{
+if(!window.caches)return;
+const f=window.fetch.bind(window),NAME='athar-net';
+const json=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+
+/* يرجّع المحفوظ لو لسه صالح، وإلا ينزّل ويحفظ */
+async function saved(key,ttl,get){
+ const c=await caches.open(NAME),old=await c.match(key),at=json('net_'+key)||0;
+ if(old&&Date.now()-at<ttl)return old;
+ try{
+  const r=await get();
+  if(r.ok){await c.put(key,r.clone());keep('net_'+key,Date.now())}
+  return r;
+ }catch(e){if(old)return old;throw e}
+}
+
+window.fetch=async(u,o)=>{
+ const s=String(u);
+ /* التحديث: ننزّل الملف بس لو اتغيّر */
+ if(s.startsWith('index.html?v=')){
+  let tag=null;
+  try{tag=(await f(s,{method:'HEAD',cache:'no-store'})).headers.get('etag')}catch{}
+  const c=await caches.open(NAME),old=await c.match('/net-index');
+  if(tag&&old&&tag===json('net_tag'))return old;
+  const r=await f(u,o);
+  if(r.ok&&tag){await c.put('/net-index',new Response(await r.clone().blob(),{headers:{'Content-Type':'text/html; charset=utf-8'}}));keep('net_tag',tag)}
+  return r;
+ }
+ if(s.includes('api.aladhan.com'))return saved(s,864e5,()=>f(u,o));
+ if(s.includes('api.open-meteo.com'))return saved(s,36e5,()=>f(u,o));
+ /* نفس الكلام ميتحولش لصوت مرتين */
+ if(s==='/api/tts'&&typeof o?.body==='string'){
+  let h=0;for(const ch of o.body)h=(h*31+ch.codePointAt(0))|0;
+  return saved('/tts/'+h+'-'+o.body.length,30*864e5,()=>f(u,o));
+ }
+ return f(u,o);
+};
+})();
+</script>
 </body>
 </html>
