@@ -6483,13 +6483,18 @@ paint();
 })();
 </script>
 <script>
-/* أثر: تنبيه فوري بالتحديث */
+/* أثر: تنبيه التحديث (بدون تكرار) */
 (()=>{
 const sig=d=>[d.querySelector('style'),...[...d.scripts].filter(s=>!s.src)].map(x=>x?.textContent||'').join('');
-const mine=sig(new DOMParser().parseFromString('<!DOCTYPE html>'+document.documentElement.outerHTML,'text/html'));
-let seen=null,busy=false;
+const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return s.length+':'+h};
+let mine='',busy=false;
 
-async function apply(html){
+/* نمنع رسالة التحديث القديمة */
+new MutationObserver(()=>document.querySelectorAll('.newver:not([data-ok])').forEach(m=>m.remove()))
+ .observe(document.body,{childList:true});
+
+async function apply(html,id){
+ set('applied',id);set('justUpdated',true);
  for(const n of (await caches.keys()).filter(n=>n.startsWith('athar-v'))){
   const c=await caches.open(n);
   for(const k of ['./','index.html',location.pathname])
@@ -6497,33 +6502,29 @@ async function apply(html){
  }
  location.replace(location.pathname+'?u='+Date.now());
 }
-function show(html){
- document.querySelector('.newver')?.remove();
- const m=el('div','','modal newver',document.body),c=el('div','','card',m);c.style.textAlign='center';
+function show(html,id){
+ if(document.querySelector('.newver[data-ok]'))return;
+ const m=el('div','','modal newver',document.body);m.dataset.ok='1';
+ const c=el('div','','card',m);c.style.textAlign='center';
  el('h3','🎉 فيه تحديث جديد','',c);
  el('p','حدّث دلوقتي عشان توصلك آخر الإضافات.','',c);
- const b=btn('🔄 حدّث دلوقتي',()=>{b.textContent='⏳ بيتحدث...';apply(html).catch(()=>toast('التحديث فشل، جرّب تاني'))},'gold item',c);
- btn('بعدين',()=>m.remove(),'light item',c);
+ const b=btn('🔄 حدّث دلوقتي',()=>{b.textContent='⏳ بيتحدث...';apply(html,id).catch(()=>toast('التحديث فشل، جرّب تاني'))},'gold item',c);
+ btn('بعدين',()=>{set('applied',id);m.remove()},'light item',c);
 }
 async function check(){
- if(busy||document.hidden||!navigator.onLine)return;busy=true;
+ if(!mine||busy||document.hidden||!navigator.onLine)return;busy=true;
  try{
-  const url='/index.html?h='+Date.now();
-  const tag=(await fetch(url,{method:'HEAD',cache:'no-store'})).headers.get('etag');
-  if(tag&&tag!==seen){
-   const r=await fetch(url,{cache:'no-store',headers:{Range:'bytes=0-'}}),html=await r.text();
-   if(r.ok&&html.includes('</html>')){
-    seen=tag;
-    if(sig(new DOMParser().parseFromString(html,'text/html'))!==mine)show(html);
-   }
+  const r=await fetch('/index.html?h='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-'}}),html=await r.text();
+  if(r.ok&&html.includes('</html>')){
+   const id=hash(sig(new DOMParser().parseFromString(html,'text/html')));
+   if(id!==mine&&id!==get('applied',''))show(html,id);
   }
  }catch{}
  busy=false;
 }
-addEventListener('load',()=>setTimeout(check,2000));
+addEventListener('load',()=>{mine=hash(sig(document));setTimeout(check,2000)});
 document.addEventListener('visibilitychange',check);
-addEventListener('online',check);
-setInterval(check,20000);
+setInterval(check,60000);
 })();
 </script>
 <script>
