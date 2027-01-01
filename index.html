@@ -6745,5 +6745,111 @@ setInterval(tick,300);
 watch();
 })();
 </script>
+<script>
+/* أثر: الزوار والتقييم + صوت ونسخ الأحاديث */
+(()=>{
+const SB='https://fpbpmezfmgdimgtbyidk.supabase.co';
+const KEY='sb_publishable_VZgoDwgg1rfWSnESIWkTZA_DwigIufA';
+const api=(path,o={},token)=>fetch(SB+path,{...o,headers:{apikey:KEY,Authorization:'Bearer '+(token||KEY),'Content-Type':'application/json',...o.headers}});
+const post=(t,body)=>api('/rest/v1/'+t,{method:'POST',body:JSON.stringify(body),headers:{Prefer:'return=minimal'}});
+
+/* عدّ الزائر مرة واحدة لكل جهاز */
+if(!get('counted',false))post('visits',{id:Date.now()+'-'+Math.random().toString(36).slice(2)})
+ .then(r=>{if(r.ok)set('counted',true)}).catch(()=>{});
+
+document.head.insertAdjacentHTML('beforeend',`<style>
+html body #app button.item.hbk:not(#z){min-height:78px;text-align:center;font:700 22px Amiri,serif;color:#f3d68a!important;background:linear-gradient(135deg,#0f2f24,#2f7a5c)!important;border:2px solid #c8a24a!important;animation:hin .6s cubic-bezier(.22,1,.36,1) backwards}
+#app .card.hd{animation:hin .55s cubic-bezier(.22,1,.36,1) backwards}
+.star{font-size:30px!important;background:none!important;padding:4px!important}
+@keyframes hin{from{opacity:0;transform:translateY(30px) scale(.94)}}
+</style>`);
+
+/* صوت الأحاديث */
+const au=new Audio();let turn=0,cur=null;
+function stop(){turn++;au.pause();au.onended=null;window.speechSynthesis?.cancel();if(cur)cur.textContent='🔊 استمع';cur=null}
+async function speak(text,b){
+ stop();audio.pause();const my=turn;cur=b;b.textContent='⏳ بيجهز...';
+ au.play().catch(()=>{});
+ const parts=text.match(/[\s\S]{1,450}(\s|$)/g)||[text];
+ const next=async i=>{
+  if(my!==turn)return;
+  if(i>=parts.length)return stop();
+  try{
+   const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:parts[i]})});
+   if(!r.ok)throw 0;
+   const blob=await r.blob();if(my!==turn)return;
+   au.src=URL.createObjectURL(blob);au.onended=()=>next(i+1);await au.play();b.textContent='🔊 بيقرا...';
+  }catch{
+   if(my!==turn||!window.speechSynthesis)return stop();
+   const u=new SpeechSynthesisUtterance(parts[i]);u.lang='ar-SA';u.onend=()=>next(i+1);
+   b.textContent='🔊 بيقرا...';speechSynthesis.speak(u);
+  }
+ };
+ next(0);
+}
+function decorate(){
+ if(cur&&!cur.isConnected)stop();
+ const v=get('keep',null)?.v;
+ if(v==='books')$('app').querySelectorAll('button.item:not(.hbk)').forEach((b,i)=>{b.classList.add('hbk');b.style.animationDelay=Math.min(i,8)*60+'ms'});
+ if(!['book','riyad','babs','xsec','taf'].includes(v))return;
+ $('app').querySelectorAll('.card:not(.hd)').forEach((c,i)=>{
+  const ps=c.matches('p')?[c]:[...c.querySelectorAll(':scope > p')];
+  const text=ps.map(p=>p.textContent).join('\n').trim();
+  if(text.length<25)return;
+  c.classList.add('hd');c.style.animationDelay=Math.min(i,6)*70+'ms';
+  const row=document.createElement('div');row.className='row';
+  c.matches('p')?c.append(row):c.appendChild(row);
+  const b=btn('🔊 استمع',()=>speak(text,b),'light',row);
+  btn('⏹ إيقاف',stop,'light',row);
+  btn('📋 نسخ',()=>navigator.clipboard.writeText(text).then(()=>toast('تم النسخ ✓'),()=>toast('تعذر النسخ')),'light',row);
+ });
+}
+new MutationObserver(decorate).observe($('app'),{childList:true,subtree:true});
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+
+/* التقييم في المزيد */
+const oldMore=V.more;
+V.more=a=>{oldMore(a);
+ const c=card('⭐ قيّم التطبيق'),row=el('div','','row',c);row.dir='ltr';row.style.justifyContent='center';
+ let stars=0;
+ const s=[1,2,3,4,5].map(n=>btn('☆',()=>{stars=n;s.forEach((x,i)=>x.textContent=i<n?'⭐':'☆')},'light star',row));
+ const t=el('textarea','','',c);t.placeholder='قول رأيك (اختياري)';t.maxLength=500;t.rows=3;
+ t.style.cssText='width:100%;padding:12px;border-radius:12px;font:16px Cairo,sans-serif';
+ const send=btn('ابعت التقييم',async()=>{
+  if(!stars)return toast('اختار النجوم الأول');
+  send.disabled=true;
+  try{if(!(await post('ratings',{stars,comment:t.value.trim()})).ok)throw 0;toast('جزاك الله خيرًا على رأيك 🌿');t.value=''}
+  catch{toast('الإرسال فشل، اتأكد من النت')}
+  send.disabled=false;
+ },'gold item',c);
+};
+
+/* الأرقام في لوحة التحكم */
+async function stats(c){
+ const token=sessionStorage.getItem('athar_token');
+ const out=el('div','','',c);
+ const login=()=>{out.textContent='';el('p','سجل دخول بإيميل المدير','',out);
+  const m=el('input','','',out);m.type='email';m.placeholder='الإيميل';
+  const p=el('input','','',out);p.type='password';p.placeholder='الباسورد';
+  btn('دخول',async()=>{try{
+   const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:m.value,password:p.value})});
+   if(!r.ok)throw 0;sessionStorage.setItem('athar_token',(await r.json()).access_token);go('admin');
+  }catch{toast('البيانات غير صحيحة')}},'gold item',out)};
+ if(!token)return login();
+ try{
+  const v=await api('/rest/v1/visits?select=id',{method:'HEAD',headers:{Prefer:'count=exact'}},token);
+  if(v.status===401){sessionStorage.removeItem('athar_token');return login()}
+  if(!v.ok)throw 0;
+  const r=await api('/rest/v1/ratings?order=at.desc',{},token);if(!r.ok)throw 0;
+  const list=await r.json();
+  el('h2','👥 عدد الزوار: '+(v.headers.get('content-range')?.split('/')[1]||0),'',out);
+  el('p',list.length?`⭐ متوسط التقييم: ${(list.reduce((x,y)=>x+y.stars,0)/list.length).toFixed(1)} من ${list.length}`:'لسه مفيش تقييمات.','',out);
+  list.slice(0,50).forEach(x=>el('p','⭐'.repeat(x.stars)+' '+(x.comment||''),'',out));
+ }catch{el('p','تعذر التحميل. اتأكد إنك شغّلت كود SQL.','',out)}
+}
+const oldAdmin=V.admin;
+V.admin=s=>{oldAdmin(s);if(unlocked)stats(card('📊 الزوار والتقييمات'))};
+})();
+</script>
 </body>
 </html>
