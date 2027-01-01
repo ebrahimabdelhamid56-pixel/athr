@@ -6585,5 +6585,58 @@ window.addEventListener('click',e=>{
 },true);
 })();
 </script>
+<script>
+/* أثر: شكل المخطوطة في كل التطبيق + الشيخ الطبلاوي */
+(()=>{
+const B='html body:not(.ai):not(.dhikr)';
+document.head.insertAdjacentHTML('beforeend',`<style>
+${B}{background:radial-gradient(120% 60% at 50% 0,#15503d,#071c16 70%) fixed #071c16;color:#eef5ef}
+${B} #app>h2,${B} #app>h3,${B} #app>div>h2{color:#f2d27a;font-family:Amiri,serif}
+${B} #app .card:not(.hero):not(.sbh):not(.dcard):not(.mushaf):not(.modal .card){--text:#1d2b24;--muted:#5d6b63;--green:#1F5A45;--bg:#fff;--card:#fbf6e8;--border:#e3d5a8;background:#fbf6e8;color:#1d2b24;border:0;border-radius:24px 24px 24px 8px;box-shadow:inset 0 0 0 4px #fbf6e8,inset 0 0 0 5px #c8a24a88,0 10px 28px #0006}
+@media(prefers-reduced-motion:no-preference){
+${B} #app .card:not(.sbh){animation:mss .6s cubic-bezier(.22,1,.36,1) backwards}
+}
+@keyframes mss{from{opacity:0;transform:translateY(28px) scale(.96)}}
+</style>`);
+
+const ID='Mohammad_al_Tablaway_128kbps',NAME='محمد محمود الطبلاوي';
+new MutationObserver(()=>{
+ $('app').querySelectorAll('select').forEach(s=>{
+  const v=[...s.options].map(o=>o.value);
+  if(!v.includes('Alafasy_128kbps')||v.includes(ID))return;
+  s.add(new Option('🎙️ '+NAME,ID));
+  if(get(get('view',null)?.v==='offq'?'offReciter':'reciter')===ID)s.value=ID;
+ });
+ if(get('reciter')===ID)$('app').querySelectorAll('button').forEach(b=>{
+  if(b.textContent.startsWith('🎧 استمع متصلة'))b.onclick=()=>go('qari',NAME)});
+}).observe($('app'),{childList:true,subtree:true});
+audio.addEventListener('play',()=>{const b=document.querySelector('.player b');if(b&&get('reciter')===ID)b.textContent='  '+NAME});
+
+const player=new Audio();player.controls=true;
+player.style.cssText='position:fixed;left:12px;width:calc(100% - 24px);bottom:110px;z-index:8';
+const stop=()=>{player.pause();player.onended=null;player.remove()};
+const old=V.qari;
+V.qari=async name=>{
+ if(name!==NAME){old(name);if(!name)btn(NAME,()=>go('qari',NAME),'light item');return}
+ el('h2','🎙️ '+NAME);const box=el('div','جاري التحميل...');
+ let list=[];
+ try{
+  const d=await load('https://www.mp3quran.net/api/v3/reciters?language=ar');
+  const m=d.reciters.find(r=>r.name.includes('الطبلاوي')).moshaf[0],names=await load(Q+'surah','surahs');
+  list=m.surah_list.split(',').map(n=>({t:names[n-1].name,u:m.server+String(n).padStart(3,'0')+'.mp3'}));
+ }catch{}
+ if(!box.isConnected)return;
+ if(!list.length)return void(box.textContent='التلاوات محتاجة نت، أو مش متاحة دلوقتي.');
+ box.textContent='';
+ const play=i=>{const x=list[i];if(!x)return;
+  player.src=x.u;document.body.append(player);player.onended=()=>play(i+1);
+  player.play().catch(()=>toast('دوس تشغيل في المشغل'));
+ };
+ list.forEach((x,i)=>btn('▶ '+x.t,()=>play(i),'light item',box));
+};
+const oldGo=go;go=(...a)=>{stop();oldGo(...a)};
+const k=get('keep',null);go(k&&V[k.v]?k.v:'home',k?.a);
+})();
+</script>
 </body>
 </html>
