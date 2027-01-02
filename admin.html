@@ -132,4 +132,24 @@ $('photo').onchange = async () => {
 $('install').onclick = () => call({action: 'install'});
 $('search').onclick = () => bulk({action: 'search'}, $('search'), 'البحث اتركب');
 </script>
+<script>
+{
+  const inp = document.createElement('input');
+  inp.id = 'count';
+  inp.inputMode = 'numeric';
+  inp.placeholder = 'اكتب عدد الفيديوهات اللي هتتمسح';
+  $('count').replaceWith(inp);
+  ['200','500','1000','5000','10000','الكل'].forEach(v => {
+    inp.before(button(v, () => inp.value = v === 'الكل' ? all.filter(l => l.title === who()).length : v));
+  });
+  $('purge').onclick = () => {
+    const total = all.filter(l => l.title === who()).length;
+    const typed = inp.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const n = Math.min(parseInt(typed) || 0, total);
+    if (!n) return $('msg').textContent = 'اختار الشيخ واكتب العدد';
+    if (confirm('تحذف ' + n + ' من ' + total + ' فيديو لـ ' + who() + '؟'))
+      bulk({action: 'purge', sheikh: who(), count: n}, $('purge'), 'اتحذف');
+  };
+}
+</script>
 </html>
