@@ -6851,5 +6851,23 @@ const oldAdmin=V.admin;
 V.admin=s=>{oldAdmin(s);if(unlocked)stats(card('📊 الزوار والتقييمات'))};
 })();
 </script>
+<script>
+/* أثر: دروس من lessons.json حتى لو Supabase واقف */
+(()=>{
+const f=window.fetch.bind(window);
+const ID=/(?:youtu\.be\/|v=|shorts\/|live\/|embed\/)([\w-]{11})/;
+window.fetch=async(u,o)=>{
+ if(!String(u).includes('/rest/v1/lessons?order'))return f(u,o);
+ let res=null,rows=[],mine=[];
+ try{res=await f(u,o);if(res.ok)rows=await res.clone().json()}catch{}
+ try{mine=(await (await f('./lessons.json',{cache:'no-store'})).json()).map((x,i)=>{
+  const id=x.url?.match(ID)?.[1]||x.id;
+  return id&&{id:-i-1,title:x.title||x.n,descr:x.descr||x.d||'',type:'youtube',url:'https://youtu.be/'+id};
+ }).filter(Boolean)}catch{}
+ if(!res?.ok&&!mine.length){if(res)return res;throw new TypeError('offline')}
+ return new Response(JSON.stringify([...mine,...rows]),{headers:{'Content-Type':'application/json'}});
+};
+})();
+</script>
 </body>
 </html>
