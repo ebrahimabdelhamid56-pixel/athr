@@ -17,16 +17,24 @@ button{background:#c8a24a;color:#14281f}
   <select id="sheikh"></select>
   <input id="name" placeholder="اسم الشيخ الجديد" hidden>
   <input id="descr" placeholder="عنوان الدرس">
-  <input id="url" placeholder="رابط يوتيوب" dir="ltr">
+  <input id="url" placeholder="رابط الفيديو" dir="ltr">
   <button id="save">إضافة</button>
-  <h3>استيراد قناة كاملة للشيخ المختار</h3>
+  <h3>استيراد قناة كاملة</h3>
   <input id="channel" placeholder="رابط القناة" dir="ltr">
   <button id="import">استيراد</button>
-  <h3>صورة الشيخ المختار</h3>
+  <h3>حذف جماعي للشيخ المختار (الأقدم الأول)</h3>
+  <select id="count">
+    <option value="200">حذف 200</option><option value="300">حذف 300</option>
+    <option value="500">حذف 500</option><option value="700">حذف 700</option>
+    <option value="0">حذف الكل</option>
+  </select>
+  <button id="purge">تنفيذ الحذف</button>
+  <h3>صورة الشيخ</h3>
   <input id="photo" type="file" accept="image/*">
-  <h3>دروس الشيخ المختار</h3>
+  <h3>دروس الشيخ</h3>
   <div id="list"></div>
-  <button id="install">ركّب الأدمن في القفل (مرة واحدة)</button>
+  <button id="install">ركّب الأدمن في القفل</button>
+  <button id="search">ركّب البحث في التطبيق</button>
 </div>
 <p id="msg" style="position:sticky;bottom:0;background:#000c"></p>
 <script>
@@ -39,7 +47,9 @@ async function call(data, api = 'admin') {
   try {
     const r = await fetch('/api/' + api, {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({password: $('pw').value, ...data})});
-    const j = await r.json();
+    const t = await r.text();
+    let j;
+    try { j = JSON.parse(t); } catch { throw new Error('السيرفر ' + r.status); }
     if (!r.ok) throw new Error(j.error);
     $('msg').textContent = 'تم ✅';
     return j;
@@ -81,6 +91,12 @@ async function load() {
   $('panel').hidden = false;
   show();
 }
+async function bulk(data, button, word) {
+  button.disabled = true;
+  const j = await call(data, 'import');
+  if (j) { await load(); $('msg').textContent = word + ' ' + j.count + ' ✅'; }
+  button.disabled = false;
+}
 $('login').onclick = load;
 $('sheikh').onchange = show;
 $('save').onclick = async () => {
@@ -94,11 +110,12 @@ $('save').onclick = async () => {
   }
   $('save').disabled = false;
 };
-$('import').onclick = async () => {
-  $('import').disabled = true;
-  const j = await call({channel: $('channel').value, sheikh: who()}, 'import');
-  if (j) { await load(); $('msg').textContent = 'اتضاف ' + j.count + ' فيديو ✅'; }
-  $('import').disabled = false;
+$('import').onclick = () => bulk({channel: $('channel').value, sheikh: who()}, $('import'), 'اتضاف');
+$('purge').onclick = () => {
+  const total = all.filter(l => l.title === who()).length;
+  const n = Math.min(Number($('count').value) || total, total);
+  if (n && confirm('تحذف ' + n + ' فيديو لـ ' + who() + '؟'))
+    bulk({action: 'purge', sheikh: who(), count: n}, $('purge'), 'اتحذف');
 };
 $('photo').onchange = async () => {
   if (!who()) return $('msg').textContent = 'اختار الشيخ الأول';
@@ -113,5 +130,6 @@ $('photo').onchange = async () => {
   call({action: 'photo', name: who(), image: c.toDataURL('image/jpeg', .8).split(',')[1]});
 };
 $('install').onclick = () => call({action: 'install'});
+$('search').onclick = () => bulk({action: 'search'}, $('search'), 'البحث اتركب');
 </script>
 </html>
