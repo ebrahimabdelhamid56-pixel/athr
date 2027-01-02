@@ -92,7 +92,7 @@ module.exports = async (req, res) => {
     const i = lessons.findIndex((l) => l.url === oldUrl);
     if (action === 'add') {
       if (lessons.some((l) => l.url === clean.url)) return res.status(409).json({ error: 'الدرس موجود قبل كده' });
-      lessons.push(clean);
+      lessons.unshift(clean);
     } else if (action === 'edit' && i !== -1) lessons[i] = clean;
     else if (action === 'delete' && i !== -1) lessons.splice(i, 1);
     else return res.status(400).json({ error: 'طلب غير صحيح' });
