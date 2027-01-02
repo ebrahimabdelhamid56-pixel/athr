@@ -6931,5 +6931,33 @@ Object.defineProperty(HTMLIFrameElement.prototype,'src',{configurable:true,
 });
 })();
 </script>
+<script>
+/* أثر: القفل يفتح الأدمن */
+(function patch() {
+  // بعد الرمز، القفل يفتح صفحة الأدمن
+  window.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.lockbox button');
+    if (!b || b.previousElementSibling.value !== PIN) return;
+    e.stopImmediatePropagation();
+    location.href = '/admin.html?v=2';
+  }, true);
+  // صور المشايخ
+  const key = (n) => plain(n || '').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^\s*(ال)?شيخ\s+/, '').replace(/\s+/g, ' ').trim();
+  let mine = {};
+  const apply = () => {
+    const pics = get('shpics', {});
+    for (const n in mine) pics[key(n)] = { url: mine[n] };
+    set('shpics', pics);
+    $('app').append(document.createTextNode(''));
+  };
+  const f = window.fetch.bind(window);
+  window.fetch = async (u, o) => {
+    const r = await f(u, o);
+    if (String(u).includes('/rest/v1/lessons?order')) apply();
+    return r;
+  };
+  f('/sheikhs.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => { mine = j; apply(); }).catch(() => {});
+})();
+</script>
 </body>
 </html>
