@@ -6869,5 +6869,44 @@ window.fetch=async(u,o)=>{
 };
 })();
 </script>
+<script>
+/* أثر: صور المشايخ على Cloudinary */
+(()=>{
+const key=n=>plain(n||'').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/^\s*(ال)?شيخ\s+/,'').replace(/\s+/g,' ').trim();
+async function sync(){
+ try{
+  const {cloud}=await (await fetch('/api/sign')).json();
+  const d=await (await fetch(`https://res.cloudinary.com/${cloud}/image/list/athar.json?t=${Date.now()}`)).json();
+  const pics=get('shpics',{});
+  d.resources.sort((a,b)=>a.version-b.version).forEach(x=>{const n=x.context?.custom?.title;
+   if(n)pics[key(n)]={url:`https://res.cloudinary.com/${cloud}/image/upload/c_fill,g_face,w_500,h_500,q_auto/v${x.version}/${x.public_id}.jpg`}});
+  set('shpics',pics);$('app').append(document.createTextNode(''));
+ }catch{}
+}
+function form(){
+ const c=$('app')?.querySelector('.shpic:not([data-cl])');if(!c)return;
+ c.dataset.cl='1';
+ const name=c.querySelector('h3').textContent.replace('🖼️ صورة ','');
+ [...c.children].slice(1).forEach(x=>x.remove());
+ const pass=el('input','','',c);pass.type='password';pass.placeholder='باسورد الرفع';
+ const file=el('input','','',c);file.type='file';file.accept='image/*';
+ const b=btn('حفظ الصورة',async()=>{
+  if(!file.files[0]||!pass.value)return toast('اكتب الباسورد واختار الصورة');
+  b.disabled=true;b.textContent='⏳ بيترفع...';
+  try{
+   const r=await fetch('/api/sign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass.value,context:'title='+name.replace(/[|=&]/g,' ')})});
+   if(r.status===401)throw 'الباسورد غلط';
+   const s=await r.json(),f=new FormData();
+   f.append('file',file.files[0]);f.append('api_key',s.key);
+   ['context','tags','timestamp','signature'].forEach(k=>f.append(k,s[k]));
+   if(!(await fetch(`https://api.cloudinary.com/v1_1/${s.cloud}/image/upload`,{method:'POST',body:f})).ok)throw 0;
+   toast('تم الحفظ ✓ ممكن تظهر بعد دقيقة');await sync();go('lessons');
+  }catch(e){b.disabled=false;b.textContent='حفظ الصورة';toast(typeof e==='string'?e:'الرفع فشل')}
+ },'gold item',c);
+}
+new MutationObserver(form).observe(document.body,{childList:true,subtree:true});
+sync().then(()=>{if(get('keep',null)?.v==='lessons')go('lessons')});
+})();
+</script>
 </body>
 </html>
