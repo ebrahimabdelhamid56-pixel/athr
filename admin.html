@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أدمن أثر</title>
+<style>
+body{font-family:sans-serif;max-width:600px;margin:auto;padding:16px;background:#111;color:#eee}
+input,button{font-size:16px;padding:10px;margin:4px 0;border-radius:8px;border:1px solid #555}
+input{width:100%;box-sizing:border-box;background:#222;color:#eee}
+li{margin:12px 0}
+</style>
+</head>
+<body>
+<h2>أدمن أثر</h2>
+<input id="pw" type="password" placeholder="الباسورد">
+<button id="login">دخول</button>
+<div id="panel" hidden>
+  <input id="title" placeholder="اسم الشيخ">
+  <input id="descr" placeholder="عنوان الدرس">
+  <input id="url" placeholder="رابط يوتيوب" dir="ltr">
+  <button id="save">إضافة</button>
+  <button id="cancel">مسح الخانات</button>
+  <ul id="list"></ul>
+</div>
+<p id="msg"></p>
+<script>
+const $ = id => document.getElementById(id);
+let oldUrl = null;
+
+async function call(data) {
+  $('msg').textContent = 'استنى...';
+  try {
+    const r = await fetch('/api/admin', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({password: $('pw').value, ...data})
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('msg').textContent = 'تم ✅';
+    return j;
+  } catch (e) {
+    $('msg').textContent = 'خطأ: ' + e.message;
+  }
+}
+
+function reset() {
+  oldUrl = null;
+  $('title').value = $('descr').value = $('url').value = '';
+  $('save').textContent = 'إضافة';
+}
+
+function button(text, fn) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = fn;
+  return b;
+}
+
+async function load() {
+  const lessons = await call({action: 'list'});
+  if (!lessons) return;
+  $('panel').hidden = false;
+  $('list').replaceChildren(...lessons.reverse().map(l => {
+    const li = document.createElement('li');
+    li.append(l.title + ' - ' + l.descr, document.createElement('br'),
+      button('تعديل', () => {
+        oldUrl = l.url;
+        $('title').value = l.title;
+        $('descr').value = l.descr;
+        $('url').value = l.url;
+        $('save').textContent = 'حفظ التعديل';
+        scrollTo(0, 0);
+      }),
+      button('حذف', async () => {
+        if (confirm('تحذف الدرس ده؟') && await call({action: 'delete', oldUrl: l.url})) load();
+      }));
+    return li;
+  }));
+}
+
+$('login').onclick = load;
+$('cancel').onclick = reset;
+$('save').onclick = async () => {
+  $('save').disabled = true;
+  const lesson = {title: $('title').value.trim(), descr: $('descr').value.trim(), url: $('url').value.trim()};
+  if (await call({action: oldUrl ? 'edit' : 'add', oldUrl, lesson})) {
+    reset();
+    await load();
+  }
+  $('save').disabled = false;
+};
+</script>
+</body>
+</html>
