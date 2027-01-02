@@ -5,23 +5,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>أدمن أثر</title>
 <style>
-body{font-family:sans-serif;max-width:600px;margin:auto;padding:16px;background:#111;color:#eee}
-input,button{font-size:16px;padding:10px;margin:4px 0;border-radius:8px;border:1px solid #555}
-input{width:100%;box-sizing:border-box;background:#222;color:#eee}
+body{font-family:system-ui,sans-serif;max-width:600px;margin:auto;padding:16px;background:#0f2f24;color:#fff}
+input,button,select{font:16px system-ui;padding:12px;margin:5px 0;border-radius:12px;border:1px solid #c8a24a}
+input,select{width:100%;box-sizing:border-box;background:#fff;color:#222}
+button{background:#c8a24a;color:#14281f;font-weight:700}
+h3{margin:24px 0 4px;color:#f3d68a}
 li{margin:12px 0}
+a{color:#f3d68a}
+#msg{position:sticky;bottom:0;background:#000c;padding:10px;border-radius:10px}
+#msg:empty{display:none}
 </style>
 </head>
 <body>
+<a href="/">رجوع للتطبيق</a>
 <h2>أدمن أثر</h2>
-<input id="pw" type="password" placeholder="الباسورد">
+<input id="pw" type="password" placeholder="باسورد الأدمن">
 <button id="login">دخول</button>
 <div id="panel" hidden>
-  <input id="title" placeholder="اسم الشيخ">
+  <h3>الدرس</h3>
+  <input id="title" placeholder="اسم الشيخ" list="names">
+  <datalist id="names"></datalist>
   <input id="descr" placeholder="عنوان الدرس">
   <input id="url" placeholder="رابط يوتيوب" dir="ltr">
   <button id="save">إضافة</button>
   <button id="cancel">مسح الخانات</button>
+  <h3>صورة الشيخ</h3>
+  <select id="sheikh"></select>
+  <input id="photo" type="file" accept="image/*">
+  <button id="upload">رفع الصورة</button>
+  <h3>الدروس</h3>
   <ul id="list"></ul>
+  <button id="install">ركّب الأدمن في القفل (مرة واحدة)</button>
 </div>
 <p id="msg"></p>
 <script>
@@ -31,37 +45,34 @@ let oldUrl = null;
 async function call(data) {
   $('msg').textContent = 'استنى...';
   try {
-    const r = await fetch('/api/admin', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({password: $('pw').value, ...data})
-    });
+    const r = await fetch('/api/admin', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({password: $('pw').value, ...data})});
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
-    $('msg').textContent = 'تم ✅';
+    $('msg').textContent = data.action === 'list' ? '' : 'تم الحفظ ✅ هيظهر للناس بعد دقيقة أو اتنين';
     return j;
   } catch (e) {
     $('msg').textContent = 'خطأ: ' + e.message;
   }
 }
-
 function reset() {
   oldUrl = null;
   $('title').value = $('descr').value = $('url').value = '';
   $('save').textContent = 'إضافة';
 }
-
 function button(text, fn) {
   const b = document.createElement('button');
   b.textContent = text;
   b.onclick = fn;
   return b;
 }
-
 async function load() {
   const lessons = await call({action: 'list'});
   if (!lessons) return;
   $('panel').hidden = false;
+  const names = [...new Set(lessons.map(l => l.title))];
+  $('names').replaceChildren(...names.map(n => new Option(n)));
+  $('sheikh').replaceChildren(new Option('اختار الشيخ', ''), ...names.map(n => new Option(n)));
   $('list').replaceChildren(...lessons.reverse().map(l => {
     const li = document.createElement('li');
     li.append(l.title + ' - ' + l.descr, document.createElement('br'),
@@ -71,7 +82,7 @@ async function load() {
         $('descr').value = l.descr;
         $('url').value = l.url;
         $('save').textContent = 'حفظ التعديل';
-        scrollTo(0, 0);
+        $('title').scrollIntoView();
       }),
       button('حذف', async () => {
         if (confirm('تحذف الدرس ده؟') && await call({action: 'delete', oldUrl: l.url})) load();
@@ -79,18 +90,32 @@ async function load() {
     return li;
   }));
 }
-
 $('login').onclick = load;
 $('cancel').onclick = reset;
 $('save').onclick = async () => {
   $('save').disabled = true;
   const lesson = {title: $('title').value.trim(), descr: $('descr').value.trim(), url: $('url').value.trim()};
-  if (await call({action: oldUrl ? 'edit' : 'add', oldUrl, lesson})) {
-    reset();
-    await load();
-  }
+  if (await call({action: oldUrl ? 'edit' : 'add', oldUrl, lesson})) { reset(); await load(); }
   $('save').disabled = false;
 };
+$('upload').onclick = async () => {
+  const name = $('sheikh').value, file = $('photo').files[0];
+  if (!name || !file) return $('msg').textContent = 'اختار الشيخ والصورة';
+  $('upload').disabled = true;
+  try {
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    await img.decode();
+    const k = Math.min(1, 700 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = img.width * k;
+    c.height = img.height * k;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    await call({action: 'photo', name, image: c.toDataURL('image/jpeg', .8).split(',')[1]});
+  } catch { $('msg').textContent = 'مقدرتش أفتح الصورة'; }
+  $('upload').disabled = false;
+};
+$('install').onclick = () => call({action: 'install'});
 </script>
 </body>
 </html>
