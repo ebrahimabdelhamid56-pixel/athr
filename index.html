@@ -6959,5 +6959,30 @@ Object.defineProperty(HTMLIFrameElement.prototype,'src',{configurable:true,
   f('/sheikhs.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => { mine = j; apply(); }).catch(() => {});
 })();
 </script>
+<script>
+/* أثر: بحث الدروس */
+(function search() {
+  const norm = (s) => plain(s).replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase().trim();
+  new MutationObserver(() => {
+    const app = $('app');
+    const back = app.querySelector('.shback');
+    let q = app.querySelector('.lsq');
+    if (!back) { if (q) q.remove(); return; }
+    if (q) return;
+    q = document.createElement('input');
+    q.className = 'lsq';
+    q.placeholder = '🔎 ابحث في دروس الشيخ...';
+    back.after(q);
+    q.oninput = () => {
+      const w = norm(q.value);
+      app.querySelectorAll('.card').forEach((c) => {
+        if (c.hidden || !c.querySelector('iframe,video')) return;
+        c.style.display = w.length < 2 || norm(c.textContent).includes(w) ? '' : 'none';
+      });
+    };
+    back.addEventListener('click', () => app.querySelectorAll('.card').forEach((c) => (c.style.display = '')));
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
